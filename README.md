@@ -682,26 +682,45 @@ loaded in its place.
 [`nodez-blit`](nodez-blit) draws the same graph with
 [blit](https://github.com/nicoburniske/blit), an immediate-mode UI toolkit,
 instead of egui. Node sizes, sockets and wires come from the same geometry,
-so a graph looks the same in both.
+so a graph looks the same in both, and its `EditorApp` is the egui one's
+window: toolbar, palette, inspector, preview, files and groups, built the same
+way.
 
-![The quickstart's graph in a blit window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/blit.png)
+![The quickstart's app in a blit window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/blit.png)
 
 ```rust
-let mut editor = nodez_blit::NodeEditor::new();
-nodez_blit::run("my graph", move |ui| {
-    editor.show(ui, &library, &mut graph);
-})
+nodez_blit::EditorApp::new(library)
+    .graph(graph)
+    .title("nodez quickstart")
+    .preview(move |graph, library| Preview::text(run(graph, library, &rules)))
+    .run()
 ```
 
 ```
 cargo run -p nodez-blit --example blit_quickstart
 ```
 
-It is a first cut: move, select, wire, pan, zoom and delete, with values
-shown but not yet editable, and no add menu or undo. It takes blit from git,
-so it is not on crates.io. For a front end of your own, turn off `nodez`'s
-default `egui` feature: what is left is the graph, its layout, and the
-geometry an editor draws from, in `nodez::ui`.
+The editor takes the same mouse and keys as the egui one: every kind of value
+is edited in place, `Shift+A` and a dropped wire open the add menu, a
+right-click opens a node's menu, and `Ctrl+Z` undoes. `NodeEditor` is there on
+its own for a window of your own, and `EditorApp::layout` arranges the app's
+pieces your way.
+
+A few things differ, because of what blit's desktop runner does:
+closing the window does not ask about unsaved changes, Copy does nothing on
+X11 (blit has a clipboard on Wayland and macOS), and the side panels are a
+fixed width.
+
+![Every kind of value, edited in a blit window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/blit-widgets.png)
+
+```
+cargo run -p nodez-blit --example blit_widgets
+```
+
+It takes blit from git, so it is not on crates.io. For a front end of your
+own, turn off `nodez`'s default `egui` feature: what is left is the graph, its
+layout, the undo history and the geometry an editor draws from, in
+`nodez::ui`.
 
 ## The demo
 

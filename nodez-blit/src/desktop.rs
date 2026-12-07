@@ -67,10 +67,15 @@ impl Application for App {
 /// .unwrap();
 /// ```
 pub fn run(title: &str, build: impl FnMut(Ui<'_>) + 'static) -> Result<(), RunError> {
+    run_sized(title, (1280, 800), build)
+}
+
+/// [`run`], in a window of `size` logical pixels.
+pub(crate) fn run_sized(title: &str, size: (u32, u32), build: impl FnMut(Ui<'_>) + 'static) -> Result<(), RunError> {
     PENDING.with(|pending| *pending.borrow_mut() = Some(Box::new(build)));
     let window = WindowAttributes::default()
         .with_title(title)
-        .with_inner_size(LogicalSize::new(1280, 800));
+        .with_inner_size(LogicalSize::new(size.0, size.1));
     let graphics = cpu::Backend::new(text(), cpu::Config::default());
     blit_desktop::run::<App>(Config {
         window,
@@ -79,24 +84,27 @@ pub fn run(title: &str, build: impl FnMut(Ui<'_>) + 'static) -> Result<(), RunEr
 }
 
 /// Text layout with egui's fonts registered: a proportional face, with a
-/// monospace one and emoji to fall back on.
+/// monospace one and emoji to fall back on, and [`MONOSPACE`](crate::MONOSPACE) the other way
+/// round.
 fn text() -> blit_text_parley::Backend {
     let mut text = blit_text_parley::Backend::default();
-    let mut families: Vec<FontFamilyName<'static>> = Vec::new();
-    for font in [
-        epaint_default_fonts::UBUNTU_LIGHT,
-        epaint_default_fonts::HACK_REGULAR,
-        epaint_default_fonts::NOTO_EMOJI_REGULAR,
-    ] {
-        for (id, _) in text
-            .fonts
-            .collection
-            .register_fonts(Blob::new(Arc::new(font)), None)
-        {
-            if let Some(name) = text.fonts.collection.family_name(id) {
-                families.push(FontFamilyName::Named(name.to_owned().into()));
+    let mut names = |font: &'static [u8]| -> Vec<FontFamilyName<'static>> {
+        let collection = &mut text.fonts.collection;
+        let ids: Vec<_> = collection.register_fonts(Blob::new(Arc::new(font)), None);
+        let mut names = Vec::new();
+        for (id, _) in ids {
+            if let Some(name) = collection.family_name(id) {
+                names.push(FontFamilyName::Named(name.to_owned().into()));
             }
         }
-    }
-    text.font(FontId::default(), families)
+        names
+    };
+    let proportional = names(epaint_default_fonts::UBUNTU_LIGHT);
+    let monospace = names(epaint_default_fonts::HACK_REGULAR);
+    let emoji = names(epaint_default_fonts::NOTO_EMOJI_REGULAR);
+    let both = |first: &[FontFamilyName<'static>], second: &[FontFamilyName<'static>]| {
+        first.iter().chain(second).chain(&emoji).cloned().collect::<Vec<_>>()
+    };
+    let (sans, mono) = (both(&proportional, &monospace), both(&monospace, &proportional));
+    text.font(FontId::default(), sans).font(crate::MONOSPACE, mono)
 }

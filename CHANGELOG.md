@@ -13,19 +13,28 @@ The editor can be drawn by something other than egui.
 ### Added
 
 - `nodez-blit`, a new crate: the node editor drawn with
-  [blit](https://github.com/nicoburniske/blit). It moves, selects, wires, pans,
-  zooms and deletes, and `nodez_blit::run` opens a window on X11, Wayland or
-  macOS. It takes blit from git and is not published.
+  [blit](https://github.com/nicoburniske/blit), with the egui editor's mouse
+  and keys: values edited in place, the add menu and link-drop search, the
+  node menu, rename, cut, resize, socket tooltips, and undo, and
+  `nodez_blit::EditorApp`, the egui app's window and builder: toolbar,
+  palette, inspector, preview, save and load, groups and custom layouts.
+  `nodez_blit::run` opens a window on X11, Wayland or macOS. It takes blit from git and is not
+  published.
 - An `egui` feature, on by default, for `NodeEditor` and everything else that
   needs egui. Without it `nodez` is the graph, its layout and the editor
   geometry, on egui's own `emath` and `ecolor` crates, re-exported as
   `nodez::emath` and `nodez::ecolor`.
+- `nodez::ui::route_wires` and `nodez::ui::auto_layout`, the app's routing
+  and layout with the editor's sizes, for either front end.
 - `nodez::ui::wire_mesh`, the triangles of a tapered two-color wire, and
   `nodez::ui::node_geometry`, `wire_path`, `bezier_point` and
   `distance_to_bezier`, so another front end draws what the egui editor draws.
 
 ### Changed
 
+- `nodez::ui::history` is public and names the field being typed into by a
+  `u64`, so any front end can keep the editor's undo steps.
+- `ScrollMode` no longer needs the `egui` feature.
 - `EditorStyle::box_select_stroke` is now `box_select_outline` and
   `box_select_outline_width`, so the style needs no egui type.
 - `EditorAction` no longer needs the `egui` feature. Its path is unchanged.

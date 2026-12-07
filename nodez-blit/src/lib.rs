@@ -29,9 +29,13 @@
 //! .unwrap();
 //! ```
 //!
+//! It takes the egui editor's mouse and keys, listed on [`NodeEditor`]:
+//! values are edited in place, with blit's own text input for typing, and
+//! every edit can be undone.
+//!
 //! [`NodeEditor::show`] takes any blit [`Ui`](blit::Ui) whose context can draw
-//! blit's 2D commands and text, so the editor can sit inside a larger blit
-//! app as well as fill a window of its own.
+//! blit's 2D commands and text and has a clipboard, so the editor can sit
+//! inside a larger blit app as well as fill a window of its own.
 //!
 //! [blit]: https://github.com/nicoburniske/blit
 
@@ -40,15 +44,22 @@
 
 #[cfg(feature = "desktop")]
 mod desktop;
+mod app;
 mod editor;
 mod paint;
+
+/// The font the app sets generated code in. `run` registers a monospace
+/// face under it; a context that does not falls back to its default face.
+pub const MONOSPACE: blit_gui::text::FontId = blit_gui::text::FontId(1);
 
 // The blit this crate was built against, for an app that builds more UI
 // around the editor.
 pub use blit;
 pub use blit_gui;
+pub use blit_gui_widget;
 
 #[cfg(feature = "desktop")]
 pub use desktop::{Context, RunError, Ui, run};
-pub use editor::{EditorResponse, NodeEditor};
+pub use app::{EditorApp, Preview};
+pub use editor::{EditorResponse, EditorState, NodeEditor};
 pub use paint::Canvas;

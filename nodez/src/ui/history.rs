@@ -10,11 +10,13 @@
 //! text field: the step opens with the first change and closes once the
 //! pointer is up, nothing is being dragged, and the text field that was being
 //! typed into no longer has focus.
+//!
+//! Nothing here knows which toolkit draws the editor: each frame reports what
+//! it did as a [`Frame`], and a text field is named by any `u64` that stays the
+//! same while it has focus.
 
 use std::any::Any;
 use std::sync::Arc;
-
-use egui::Id;
 
 use crate::graph::Graph;
 
@@ -24,8 +26,9 @@ const DEPTH: usize = 64;
 /// A `Graph<N>`, with `N` erased so the editor need not be generic over it.
 type Snapshot = Arc<dyn Any + Send + Sync>;
 
+/// An editor's undo and redo steps.
 #[derive(Clone, Default)]
-pub(super) struct History {
+pub struct History {
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// The step in progress, if one has begun and not yet closed.
@@ -44,20 +47,21 @@ struct Open {
     edited: bool,
     /// The text field being typed into, which keeps the step open while it
     /// has focus.
-    typing: Option<Id>,
+    typing: Option<u64>,
 }
 
 /// What a frame did, as far as history is concerned.
-#[derive(Clone, Copy)]
-pub(super) struct Frame {
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Frame {
     /// The graph's contents or layout changed.
     pub edited: bool,
     /// A drag, grab or resize is moving nodes and has not finished.
     pub in_flight: bool,
     /// Any pointer button is held.
     pub pointer_down: bool,
-    /// The text field that has keyboard focus, if one does.
-    pub typing: Option<Id>,
+    /// The text field that has keyboard focus, if one does, by any key that
+    /// stays the same while it keeps focus.
+    pub typing: Option<u64>,
 }
 
 impl History {
@@ -207,7 +211,7 @@ mod tests {
 
     fn library() -> NodeLibrary {
         let mut library = NodeLibrary::new();
-        let text = library.types.add("Text", egui::Color32::GRAY);
+        let text = library.types.add("Text", ecolor::Color32::GRAY);
         library.register(
             NodeTemplate::new("text", "Text")
                 .input(SocketSpec::new("value", text).editable(Widget::text())),
@@ -217,7 +221,7 @@ mod tests {
 
     fn graph(library: &NodeLibrary) -> (Graph<DynNode>, NodeId) {
         let mut graph = Graph::new();
-        let id = graph.add_node(library, library.id("text").unwrap(), egui::pos2(0.0, 0.0));
+        let id = graph.add_node(library, library.id("text").unwrap(), emath::pos2(0.0, 0.0));
         (graph, id)
     }
 
@@ -264,7 +268,7 @@ mod tests {
         let library = library();
         let (mut graph, id) = graph(&library);
         let mut history = History::default();
-        let field = Some(Id::new("field"));
+        let field = Some(1);
         let typing = Frame { typing: field, ..EDIT };
         for text in ["h", "he", "hel"] {
             frame(&mut history, &mut graph, |g| set(g, id, text), typing);
@@ -284,8 +288,8 @@ mod tests {
         let library = library();
         let (mut graph, id) = graph(&library);
         let mut history = History::default();
-        let first = Frame { typing: Some(Id::new("first")), ..EDIT };
-        let second = Frame { typing: Some(Id::new("second")), ..EDIT };
+        let first = Frame { typing: Some(1), ..EDIT };
+        let second = Frame { typing: Some(2), ..EDIT };
         frame(&mut history, &mut graph, |g| set(g, id, "a"), first);
         // The click that moves focus comes a frame before any typing.
         frame(&mut history, &mut graph, |_| {}, Frame { edited: false, ..second });
@@ -349,7 +353,7 @@ mod tests {
         let library = library();
         let (mut graph, id) = graph(&library);
         let mut history = History::default();
-        let typing = Frame { typing: Some(Id::new("field")), ..EDIT };
+        let typing = Frame { typing: Some(1), ..EDIT };
         frame(&mut history, &mut graph, |g| set(g, id, "a"), typing);
         assert!(history.can_undo());
         assert!(history.undo(&mut graph));

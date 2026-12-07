@@ -207,7 +207,7 @@ pub use types::{
     DataType, DataTypeBuilder, DataTypeId, SocketShape, TypeRegistry, auto_color,
     auto_header_color,
 };
-pub use ui::{EditorAction, EditorStyle, node_size, socket_anchor};
+pub use ui::{EditorAction, EditorStyle, ScrollMode, node_size, socket_anchor};
 #[cfg(feature = "egui")]
-pub use ui::{EditorResponse, EditorState, NodeEditor, ScrollMode};
+pub use ui::{EditorResponse, EditorState, NodeEditor};
 pub use value::{MapBuilder, Value, ValueKind};

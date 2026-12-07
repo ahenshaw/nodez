@@ -215,3 +215,23 @@ impl EditorStyle {
         }
     }
 }
+
+/// What a bare scroll — no ctrl/cmd, no pinch — does in the editor.
+///
+/// Zoom is always available on ctrl/cmd + scroll and on a pinch gesture,
+/// whichever of these is chosen.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ScrollMode {
+    /// Pan on a trackpad, zoom on a mouse wheel.
+    ///
+    /// Telling the two apart depends on what the windowing system reports, and
+    /// it does not always report enough: X11 in particular often delivers a
+    /// trackpad as plain wheel notches, indistinguishable from a mouse. Expose
+    /// the other two variants as a preference if that matters to your users.
+    #[default]
+    Auto,
+    /// Always pan.
+    Pan,
+    /// Always zoom.
+    Zoom,
+}

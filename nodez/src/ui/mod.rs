@@ -5,6 +5,8 @@
 //! the egui one, [`NodeEditor`], is behind the `egui` feature.
 
 mod action;
+mod arrange;
+pub mod history;
 mod geometry;
 mod style;
 mod wire;
@@ -13,8 +15,6 @@ mod wire;
 mod draw;
 #[cfg(feature = "egui")]
 mod editor;
-#[cfg(feature = "egui")]
-mod history;
 #[cfg(feature = "egui")]
 mod menu;
 #[cfg(feature = "egui")]
@@ -25,11 +25,12 @@ mod route_check;
 mod stack_check;
 
 #[cfg(feature = "egui")]
-pub use editor::{EditorResponse, EditorState, NodeEditor, ScrollMode};
+pub use editor::{EditorResponse, EditorState, NodeEditor};
 pub use action::EditorAction;
+pub use arrange::{auto_layout, route_wires};
 pub use geometry::{
     NodeGeometry, RowGeometry, RowKind, SocketGeometry, Viewport, bezier_point, free_position,
     distance_to_bezier, node_geometry, node_size, socket_anchor, wire_path,
 };
-pub use style::EditorStyle;
+pub use style::{EditorStyle, ScrollMode};
 pub use wire::{WireMesh, lerp_color, wire_mesh};

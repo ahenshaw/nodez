@@ -18,14 +18,23 @@ use blit_gui::text::{
 use nodez::ecolor::Color32;
 use nodez::emath::{Pos2, Rect, Vec2};
 
-/// What a context needs to draw the editor: blit's 2D commands and text.
+/// What a context needs to show the editor: blit's 2D commands and text,
+/// and what blit's text input needs to edit a value.
 pub trait Canvas:
-    blit_gui::Context + Paint<FrameRectangle> + Paint<FrameMesh> + Paint<FramePath> + Paint<FrameText>
+    blit_gui::Context
+    + blit_widget::Context
+    + blit_widget::Clipboard
+    + Paint<FrameRectangle>
+    + Paint<FrameMesh>
+    + Paint<FramePath>
+    + Paint<FrameText>
 {
 }
 
 impl<C> Canvas for C where
     C: blit_gui::Context
+        + blit_widget::Context
+        + blit_widget::Clipboard
         + Paint<FrameRectangle>
         + Paint<FrameMesh>
         + Paint<FramePath>
@@ -43,6 +52,7 @@ pub(crate) fn color(c: Color32) -> Color {
 #[derive(Clone, Copy)]
 pub(crate) enum Anchor {
     Left,
+    Center,
     Right,
 }
 
@@ -172,6 +182,7 @@ impl PaintList {
             .vertical_align(VerticalAlign::Center)
             .horizontal_align(match anchor {
                 Anchor::Left => HorizontalAlign::Left,
+                Anchor::Center => HorizontalAlign::Center,
                 Anchor::Right => HorizontalAlign::Right,
             });
         self.commands.push(Command::Text {

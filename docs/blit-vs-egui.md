@@ -56,8 +56,36 @@ Beyond that they differ quite a bit.
   but no sliders, checkboxes or dropdowns yet. You mostly keep widget state
   yourself; blit keeps ids stable by tracking where in the code each widget
   was built.
-- That is the main reason nodez-blit cannot edit values yet: those widgets
-  would have to be written first.
+- So nodez-blit draws its own checkboxes, number fields, sliders, dropdowns
+  and color picker, and handles their input in the editor's one `Interact`.
+  Typing goes to blit's `TextInput`, placed over the field being edited.
+- A focused `TextInput` passes on keys it does not use, plain letters
+  included, so the editor has to ignore its own shortcuts while one is open.
+  The key that opens a field also arrives as typed text a build later.
+- The app around the editor (buttons, checkboxes, panels, the unsaved-changes
+  dialog) is built from flex rows and columns, `Rectangle` and `Text`, about
+  250 lines of small widgets. blit's desktop runner exits as soon as the
+  window is asked to close, so the app cannot ask about unsaved changes
+  first, and it has no clipboard on X11.
+
+## Size and memory
+
+The quickstart app, the same graph in both, release builds on Linux x86-64,
+measured on Xvfb at 1480x920:
+
+| | egui (eframe, glow) | blit (CPU) |
+|---|---|---|
+| binary | 15.4 MB | 12.5 MB |
+| binary, stripped | 11.4 MB | 9.3 MB |
+| resident at start | 122 MB | 28 MB |
+| resident after zooming, panning, menus | 153 MB (peak 175) | 30 MB |
+| of which its own heap (`RssAnon`) | 41 MB, then 72 MB | 4 MB, then 5 MB |
+
+Xvfb has no GPU, so egui's OpenGL runs on Mesa's software renderer, which
+brings LLVM and its own buffers into the process. On a machine with a GPU
+driver egui's figures change; blit draws on the CPU either way. blit's binary
+also links fontconfig and FreeType from the system, where egui's carries
+its own font code.
 
 ## Platforms and maturity
 

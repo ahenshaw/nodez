@@ -1187,37 +1187,12 @@ impl<N: NodeData> EditorApp<N> {
             self.graph.clear_routing();
             return;
         }
-        let library = &self.library;
-        let style = &self.editor.style;
-        let _ = crate::layout::route_links(
-            &mut self.graph,
-            &crate::layout::RouteOptions {
-                curvature: style.wire_curvature,
-                min_curve: style.wire_min_curve,
-                max_curve: style.wire_max_curve,
-                ..crate::layout::RouteOptions::default()
-            },
-            |graph, node| node_size(graph, library, node, style),
-            |graph, socket, kind, slot| {
-                let node = graph.node(socket.node)?;
-                crate::socket_anchor(graph, library, node, style, kind, &socket.socket, slot)
-            },
-        );
+        let _ = crate::ui::route_wires(&mut self.graph, &self.library, &self.editor.style);
     }
 
     fn auto_layout(&mut self) {
         self.editor.checkpoint(&self.graph);
-        let library = &self.library;
-        let style = &self.editor.style;
-        let result = crate::layout::layered(
-            &mut self.graph,
-            &crate::layout::LayoutOptions {
-                column_gap: 70.0,
-                row_gap: 22.0,
-                ..crate::layout::LayoutOptions::default()
-            },
-            |graph, node| node_size(graph, library, node, style),
-        );
+        let result = crate::ui::auto_layout(&mut self.graph, &self.library, &self.editor.style);
         if result.is_ok() {
             // Columns alone still let a long wire pass under everything
             // between its ends.

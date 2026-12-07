@@ -28,8 +28,12 @@ desktop = [
 nodez = { path = "../nodez", version = "0.8.4", default-features = false, features = ["serde"] }
 blit = { package = "blit-ui", git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
 blit-gui = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
+blit-widget = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
+blit-gui-widget = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
 blit-desktop = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b", features = ["cpu"], optional = true }
 blit-text-parley = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b", optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 # The fonts egui ships with, so text looks as it does in the egui editor.
 epaint_default_fonts = { version = "0.36", optional = true }
 
@@ -45,4 +49,8 @@ nodez = { path = "../nodez", default-features = false, features = ["serde", "der
 
 [[example]]
 name = "blit_quickstart"
+required-features = ["desktop"]
+
+[[example]]
+name = "blit_widgets"
 required-features = ["desktop"]
