@@ -8,7 +8,8 @@
 
 
 A Blender-style node editor for [egui](https://github.com/emilk/egui), with a
-typed graph you can walk.
+typed graph you can walk. The same editor and app also come drawn with
+[blit](#drawing-it-with-blit), for a program without egui.
 
 Sockets are color-coded and typed: the editor refuses a drag between
 incompatible sockets, and so does the API, so a graph on disk is always
@@ -679,37 +680,76 @@ loaded in its place.
 
 ## Drawing it with blit
 
-[`nodez-blit`](nodez-blit) draws the same graph with
-[blit](https://github.com/nicoburniske/blit), an immediate-mode UI toolkit,
-instead of egui. Node sizes, sockets and wires come from the same geometry,
-so a graph looks the same in both, and its `EditorApp` is the egui one's
-window: toolbar, palette, inspector, preview, files and groups, built the same
-way.
+[blit](https://github.com/nicoburniske/blit) is a newer immediate-mode UI
+toolkit for Rust. Like egui, you rebuild the UI from your own state every
+frame; unlike egui, each build makes a tree that blit lays out (flex, grid,
+absolute) before anything is painted, and its desktop runner draws on the CPU.
+[`nodez-blit`](nodez-blit) is nodez drawn with blit instead of egui: the same
+graph, the same node types and folds, the same editor and the same app window.
 
 ![The quickstart's app in a blit window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/blit.png)
-
-```rust
-nodez_blit::EditorApp::new(library)
-    .graph(graph)
-    .title("nodez quickstart")
-    .preview(move |graph, library| Preview::text(run(graph, library, &rules)))
-    .run()
-```
 
 ```
 cargo run -p nodez-blit --example blit_quickstart
 ```
 
-The editor takes the same mouse and keys as the egui one: every kind of value
-is edited in place, `Shift+A` and a dropped wire open the add menu, a
-right-click opens a node's menu, and `Ctrl+Z` undoes. `NodeEditor` is there on
-its own for a window of your own, and `EditorApp::layout` arranges the app's
-pieces your way.
+### Which to use
 
-A few things differ, because of what blit's desktop runner does:
-closing the window does not ask about unsaved changes, Copy does nothing on
-X11 (blit has a clipboard on Wayland and macOS), and the side panels are a
-fixed width.
+egui is the default and the safer choice. It is mature, runs in a browser (the
+demo above is the egui build), and nodez-blit is not on crates.io.
+
+blit is worth a look when you would rather not have egui in your program, when
+you are building the rest of your UI in blit anyway, or when size matters. On
+the quickstart app, release builds on Linux:
+
+| | egui | blit |
+|---|---|---|
+| binary, stripped | 11.4 MB | 9.3 MB |
+| resident memory, after some use | 153 MB | 30 MB |
+
+The memory figures were taken without a GPU, where egui's OpenGL runs in
+software and costs more than it would on a desktop with a graphics driver.
+[`docs/blit-vs-egui.md`](docs/blit-vs-egui.md) has the full comparison of the
+two toolkits, from porting nodez between them.
+
+### Using it
+
+blit is taken from git rather than crates.io, so nodez-blit is too. Take
+`nodez` from the same repository, so that both are one copy of it, and leave
+out its default `egui` feature:
+
+```toml
+[dependencies]
+nodez = { git = "https://github.com/ahenshaw/nodez", default-features = false, features = ["derive", "serde"] }
+nodez-blit = { git = "https://github.com/ahenshaw/nodez" }
+```
+
+Your node types, `Fold`s and `Evaluate` impls do not change. The
+[quickstart](#quickstart) runs under blit with three edits: `EditorApp` and
+`Preview` come from `nodez_blit`, `main` returns `nodez_blit::RunError`, and
+`pos2` comes from `nodez::emath`, as egui is not there to provide it.
+
+```rust
+use nodez::emath::pos2;
+use nodez_blit::{EditorApp, Preview};
+
+fn main() -> Result<(), nodez_blit::RunError> {
+    // ... the library and graph exactly as before ...
+    EditorApp::new(library)
+        .graph(graph)
+        .title("nodez quickstart")
+        .preview(move |graph, library| Preview::text(run(graph, library, &rules)))
+        .run()
+}
+```
+
+`EditorApp` has the egui app's builder: `json_files`, `file`, `groups_dir`,
+`style`, `scroll_mode`, `node_menu`, `toolbar`, `edit`, `status` and the rest
+mean the same thing, and the window has the same toolbar, palette, inspector,
+preview, save and load, and groups. The editor takes the same mouse and keys
+(see [Controls](#controls)): every kind of value is edited in place, `Shift+A`
+and a dropped wire open the add menu, a right-click opens a node's menu, and
+`Ctrl+Z` undoes.
 
 ![Every kind of value, edited in a blit window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/blit-widgets.png)
 
@@ -717,10 +757,54 @@ fixed width.
 cargo run -p nodez-blit --example blit_widgets
 ```
 
-It takes blit from git, so it is not on crates.io. For a front end of your
-own, turn off `nodez`'s default `egui` feature: what is left is the graph, its
-layout, the undo history and the geometry an editor draws from, in
-`nodez::ui`.
+### Arranging it yourself
+
+`layout` replaces the default arrangement. Its closure gets a blit `Ui` and the
+app, whose pieces (`show_canvas`, `show_toolbar`, `show_palette`,
+`show_inspector`, `show_preview`, `show_status`) each fill whatever space they
+are given. The blit crates nodez-blit was built against are re-exported, as
+`nodez_blit::blit`, `blit_gui` and `blit_gui_widget`:
+
+```rust
+use nodez_blit::blit_gui_widget::layout::{Align, flex};
+
+EditorApp::new(library)
+    .layout(|ui: nodez_blit::Ui<'_>, app| {
+        let mut row = ui.layout(flex::row().align(Align::Stretch));
+        app.show_palette(row.child().item(flex::item().width(240.0)));
+        app.show_canvas(row.child().item(flex::item().grow()));
+    })
+    .run()
+```
+
+Or skip the app, and put the editor alone in a window, or anywhere in a blit
+UI of your own:
+
+```rust
+let mut editor = nodez_blit::NodeEditor::new();
+nodez_blit::run("my graph", move |ui| {
+    editor.show(ui, &library, &mut graph);
+})
+```
+
+### What is different
+
+- Closing the window does not ask about unsaved changes. blit's desktop runner
+  quits as soon as the window is asked to close; New and Load still ask.
+- Copy does nothing on X11, where blit has no clipboard. It works on Wayland
+  and macOS.
+- The window opens on X11, Wayland and macOS. There is no browser build.
+- The side panels are a fixed width, and the palette has no hover tooltips.
+
+### How it fits together
+
+Without its `egui` feature, `nodez` is everything that is not drawing: the
+graph and its traversal, layout and wire routing, groups, the undo history,
+and the geometry an editor draws from (node sizes, socket positions, wire
+shapes) in `nodez::ui`. Both front ends draw from that, which is why a graph
+looks the same in each, and why a graph saved by one opens in the other.
+nodez-blit adds only the drawing and the input handling. For a front end on
+some other toolkit, start from the same place.
 
 ## The demo
 
