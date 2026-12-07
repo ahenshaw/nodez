@@ -8,7 +8,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-The editor can be drawn by something other than egui.
+## [0.9.0] — 2026-12-07
+
+The editor can be drawn by something other than egui, and now is: by blit,
+in the new `nodez-blit` crate.
+
+Two changes can break a build. If you turned off default features, add
+`egui` to keep the editor. If your code sets `box_select_stroke`, set
+`box_select_outline` and `box_select_outline_width` instead.
 
 ### Added
 
@@ -18,8 +25,8 @@ The editor can be drawn by something other than egui.
   node menu, rename, cut, resize, socket tooltips, and undo, and
   `nodez_blit::EditorApp`, the egui app's window and builder: toolbar,
   palette, inspector, preview, save and load, groups and custom layouts.
-  `nodez_blit::run` opens a window on X11, Wayland or macOS. It takes blit from git and is not
-  published.
+  `nodez_blit::run` opens a window on X11, Wayland or macOS. It takes blit
+  from git and is not published.
 - An `egui` feature, on by default, for `NodeEditor` and everything else that
   needs egui. Without it `nodez` is the graph, its layout and the editor
   geometry, on egui's own `emath` and `ecolor` crates, re-exported as
@@ -504,7 +511,8 @@ First release: a Blender-style node editor widget for egui, with a typed,
 traversable graph model, `#[derive(NodeType)]` for describing nodes as Rust
 types, and a ready-made editor window behind the `app` feature.
 
-[Unreleased]: https://github.com/ahenshaw/nodez/compare/v0.8.4...HEAD
+[Unreleased]: https://github.com/ahenshaw/nodez/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/ahenshaw/nodez/compare/v0.8.4...v0.9.0
 [0.8.4]: https://github.com/ahenshaw/nodez/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/ahenshaw/nodez/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/ahenshaw/nodez/compare/v0.8.1...v0.8.2
