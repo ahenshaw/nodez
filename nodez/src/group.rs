@@ -128,7 +128,7 @@ fn pad_type(library: &mut NodeLibrary) -> DataTypeId {
     const ANY: &str = "Any";
     library.types.id(ANY).unwrap_or_else(|| {
         library.types.register(
-            crate::types::DataTypeBuilder::new(ANY, egui::Color32::from_rgb(0x9A, 0x9A, 0x9A))
+            crate::types::DataTypeBuilder::new(ANY, ecolor::Color32::from_rgb(0x9A, 0x9A, 0x9A))
                 .wildcard(true)
                 .description("Whatever is wired to it."),
         )
@@ -479,7 +479,7 @@ pub fn make_group(
     let mut moved = HashMap::new();
     let mut ids: Vec<NodeId> = chosen.iter().copied().collect();
     ids.sort_unstable();
-    let mut middle = egui::Vec2::ZERO;
+    let mut middle = emath::Vec2::ZERO;
     for id in &ids {
         let Some(node) = outer.node(*id) else {
             continue;
@@ -556,7 +556,7 @@ pub fn make_group(
                 .and_then(|(l, _)| socket_label(&inside, library, l, true))
                 .unwrap_or_else(|| "in".to_owned()),
         );
-        let pad = inside.add_node(library, pad_in, egui::pos2(at.x - 200.0, at.y));
+        let pad = inside.add_node(library, pad_in, emath::pos2(at.x - 200.0, at.y));
         inside
             .node_mut(pad)
             .expect("just added")
@@ -575,7 +575,7 @@ pub fn make_group(
             &mut taken,
             socket_label(&inside, library, leaving, false).unwrap_or_else(|| "out".to_owned()),
         );
-        let pad = inside.add_node(library, pad_out, egui::pos2(at.x + 200.0, at.y));
+        let pad = inside.add_node(library, pad_out, emath::pos2(at.x + 200.0, at.y));
         inside
             .node_mut(pad)
             .expect("just added")
@@ -770,7 +770,8 @@ mod tests {
     use super::*;
     use crate::template::Widget;
     use crate::value::Value;
-    use egui::{Color32, pos2};
+    use ecolor::Color32;
+    use emath::pos2;
 
     /// Text in, text out, and a Join in the middle: enough to make a group of.
     fn fixture() -> (NodeLibrary, DataTypeId) {

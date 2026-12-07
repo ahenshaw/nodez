@@ -1,6 +1,6 @@
 [package]
 name = "nodez"
-description = "A Blender-style node editor widget for egui, with a typed, traversable graph model."
+description = "A Blender-style node editor widget for egui, with a typed, traversable graph model that any front end can draw."
 keywords = ["egui", "node", "graph", "editor", "gui"]
 categories = ["gui"]
 version.workspace = true
@@ -16,19 +16,30 @@ readme = "../README.md"
 all-features = true
 
 [features]
-default = ["serde"]
+default = ["egui", "serde"]
+# The egui editor, `NodeEditor`. Without it the crate is the graph model, its
+# layout and the geometry an editor draws from, for another front end to use.
+egui = ["dep:egui"]
 # `serde_json` comes with it because a node group is read and written as a
 # JSON file, and `nodez::group` is gated on this feature rather than on `app`.
-serde = ["dep:serde", "dep:serde_json", "egui/serde"]
+serde = [
+    "dep:serde",
+    "dep:serde_json",
+    "emath/serde",
+    "ecolor/serde",
+    "egui?/serde",
+]
 # Prototype: describe nodes as Rust types with #[derive(NodeType)].
 derive = ["dep:nodez-derive"]
 # A ready-made editor window around the widget. In a browser it also needs
 # the web bindings, to find a canvas and keep files in local storage.
-app = ["dep:eframe", "serde", "dep:wasm-bindgen-futures", "dep:web-sys"]
+app = ["egui", "dep:eframe", "serde", "dep:wasm-bindgen-futures", "dep:web-sys"]
 
 [dependencies]
 nodez-derive = { path = "../nodez-derive", version = "0.8.4", optional = true }
-egui = { workspace = true }
+egui = { workspace = true, optional = true }
+emath = { workspace = true }
+ecolor = { workspace = true }
 eframe = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -85,3 +96,7 @@ required-features = ["derive", "app"]
 [[test]]
 name = "derive"
 required-features = ["derive"]
+
+[[test]]
+name = "undo"
+required-features = ["egui"]

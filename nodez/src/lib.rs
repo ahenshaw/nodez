@@ -29,6 +29,7 @@
 //!
 //! ```
 //! # #[cfg(feature = "derive")] fn main() {
+//! use nodez::emath::pos2;
 //! use nodez::{Evaluate, Fold, Graph, NodeError, NodeLibrary, NodeType, Payload, Rules};
 //!
 //! #[derive(Debug, NodeType)]
@@ -60,8 +61,8 @@
 //! rules.register_all::<(Text, Uppercase)>(&mut library);
 //!
 //! let mut graph = Graph::new();
-//! let a = graph.add_node(&library, library.id("text").unwrap(), egui::pos2(0.0, 0.0));
-//! let b = graph.add_node(&library, library.id("uppercase").unwrap(), egui::pos2(220.0, 0.0));
+//! let a = graph.add_node(&library, library.id("text").unwrap(), pos2(0.0, 0.0));
+//! let b = graph.add_node(&library, library.id("uppercase").unwrap(), pos2(220.0, 0.0));
 //! graph.node_mut(a).unwrap().set_input_value("value", "hello");
 //! graph.connect(&library, (a, "out"), (b, "text")).unwrap();
 //!
@@ -75,16 +76,20 @@
 //!
 //! ## Showing the editor
 //!
+//! With the `egui` feature, on by default:
+//!
 //! ```no_run
+//! # #[cfg(feature = "egui")] mod shown {
 //! # use nodez::{Graph, NodeEditor, NodeLibrary};
 //! # struct App { editor: NodeEditor, library: NodeLibrary, graph: Graph }
 //! # impl App {
-//! fn ui(&mut self, ui: &mut egui::Ui) {
+//! fn ui(&mut self, ui: &mut nodez::egui::Ui) {
 //!     let response = self.editor.show(ui, &self.library, &mut self.graph);
 //!     if response.changed {
 //!         // regenerate your config file
 //!     }
 //! }
+//! # }
 //! # }
 //! ```
 //!
@@ -95,8 +100,9 @@
 //! run time.
 //!
 //! ```
+//! use nodez::ecolor::Color32;
+//! use nodez::emath::pos2;
 //! use nodez::{Graph, NodeLibrary, NodeTemplate, SocketSpec, Widget};
-//! use egui::Color32;
 //!
 //! let mut library = NodeLibrary::new();
 //! let text = library.types.add("Text", Color32::from_rgb(0xA1, 0xA1, 0xA1));
@@ -118,8 +124,8 @@
 //! );
 //!
 //! let mut graph = Graph::new();
-//! let a = graph.add_node(&library, literal, egui::pos2(0.0, 0.0));
-//! let b = graph.add_node(&library, upper, egui::pos2(220.0, 0.0));
+//! let a = graph.add_node(&library, literal, pos2(0.0, 0.0));
+//! let b = graph.add_node(&library, upper, pos2(220.0, 0.0));
 //! graph.node_mut(a).unwrap().set_input_value("value", "hello");
 //! graph.connect(&library, (a, "out"), (b, "text")).unwrap();
 //!
@@ -139,9 +145,15 @@
 #![forbid(unsafe_code)]
 #![warn(missing_debug_implementations)]
 
+// The vector and color types the model is written in. They are egui's own, so
+// with the `egui` feature `nodez::emath::Pos2` and `egui::Pos2` are one type.
+pub use ecolor;
+pub use emath;
+
 // The egui (and eframe) this crate was built against, so an app can use them
 // through `nodez::egui` rather than adding its own copy and risking a second,
 // incompatible version when egui moves on.
+#[cfg(feature = "egui")]
 pub use egui;
 #[cfg(feature = "app")]
 pub use eframe;
@@ -164,8 +176,8 @@ pub mod value;
 #[cfg(feature = "derive")]
 pub mod __macro_support {
     /// `Color32::from_rgb` as a plain function, so the macro need not import it.
-    pub const fn color(r: u8, g: u8, b: u8) -> egui::Color32 {
-        egui::Color32::from_rgb(r, g, b)
+    pub const fn color(r: u8, g: u8, b: u8) -> ecolor::Color32 {
+        ecolor::Color32::from_rgb(r, g, b)
     }
 }
 
@@ -195,8 +207,7 @@ pub use types::{
     DataType, DataTypeBuilder, DataTypeId, SocketShape, TypeRegistry, auto_color,
     auto_header_color,
 };
-pub use ui::{
-    EditorAction, EditorResponse, EditorState, EditorStyle, NodeEditor, ScrollMode, node_size,
-    socket_anchor,
-};
+pub use ui::{EditorAction, EditorStyle, node_size, socket_anchor};
+#[cfg(feature = "egui")]
+pub use ui::{EditorResponse, EditorState, NodeEditor, ScrollMode};
 pub use value::{MapBuilder, Value, ValueKind};

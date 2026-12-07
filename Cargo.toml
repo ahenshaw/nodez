@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["nodez", "nodez-demo", "nodez-derive"]
+members = ["nodez", "nodez-blit", "nodez-demo", "nodez-derive"]
 default-members = ["nodez-demo"]
 
 [workspace.package]
@@ -14,6 +14,10 @@ repository = "https://github.com/ahenshaw/nodez"
 
 [workspace.dependencies]
 egui = "0.36"
+# The vector and color types egui is built on, without the rest of it. egui
+# re-exports these very types, so a model built on them is egui's own.
+emath = "0.36"
+ecolor = "0.36"
 eframe = { version = "0.36", default-features = false, features = [
     "default_fonts",
     "glow",

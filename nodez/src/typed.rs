@@ -93,7 +93,7 @@ macro_rules! primitive_socket_type {
     ($ty:ty, $name:literal, $r:literal, $g:literal, $b:literal, $widget:expr, $to:expr, $from:expr) => {
         impl SocketType for $ty {
             fn data_type() -> DataTypeBuilder {
-                DataTypeBuilder::new($name, egui::Color32::from_rgb($r, $g, $b))
+                DataTypeBuilder::new($name, ecolor::Color32::from_rgb($r, $g, $b))
             }
 
             fn widget() -> Widget {

@@ -677,6 +677,32 @@ to the graph, call `editor.checkpoint(&graph)` first and `Ctrl`+`Z` takes
 that back too. `editor.clear_history()` is for when a different graph is
 loaded in its place.
 
+## Drawing it with blit
+
+[`nodez-blit`](nodez-blit) draws the same graph with
+[blit](https://github.com/nicoburniske/blit), an immediate-mode UI toolkit,
+instead of egui. Node sizes, sockets and wires come from the same geometry,
+so a graph looks the same in both.
+
+![The quickstart's graph in a blit window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/blit.png)
+
+```rust
+let mut editor = nodez_blit::NodeEditor::new();
+nodez_blit::run("my graph", move |ui| {
+    editor.show(ui, &library, &mut graph);
+})
+```
+
+```
+cargo run -p nodez-blit --example blit_quickstart
+```
+
+It is a first cut: move, select, wire, pan, zoom and delete, with values
+shown but not yet editable, and no add menu or undo. It takes blit from git,
+so it is not on crates.io. For a front end of your own, turn off `nodez`'s
+default `egui` feature: what is left is the graph, its layout, and the
+geometry an editor draws from, in `nodez::ui`.
+
 ## The demo
 
 [`nodez-demo`](nodez-demo) is the app in the first screenshot: fourteen node
@@ -762,6 +788,7 @@ to.
 |---|---|
 | [`nodez/`](nodez) | the library: graph, traversal, editor widget, `app` window |
 | [`nodez-derive/`](nodez-derive) | the derive macros |
+| [`nodez-blit/`](nodez-blit) | the editor drawn with blit |
 | [`nodez-demo/`](nodez-demo) | the config-generator app |
 
 ## License

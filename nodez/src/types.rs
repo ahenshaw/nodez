@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use egui::Color32;
+use ecolor::Color32;
 
 /// Handle to a data type registered in a [`TypeRegistry`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]

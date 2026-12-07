@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
-use egui::{Pos2, pos2};
+use emath::{Pos2, pos2};
 
 use crate::template::{NodeLibrary, NodeTemplate, TemplateId};
 use crate::types::DataTypeId;
@@ -243,7 +243,7 @@ pub struct Connection {
     /// Purely how the wire is drawn. Nothing in traversal or evaluation reads
     /// them, so a routed graph folds to exactly what an unrouted one does.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
-    pub waypoints: Vec<egui::Pos2>,
+    pub waypoints: Vec<emath::Pos2>,
 }
 
 /// Why a connection was refused.
@@ -327,7 +327,7 @@ pub struct Graph<N = DynNode> {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct View {
     /// Graph-space offset, as [`EditorState::pan`](crate::EditorState::pan).
-    pub pan: egui::Vec2,
+    pub pan: emath::Vec2,
     pub zoom: f32,
 }
 
@@ -408,7 +408,7 @@ impl<N: NodeData> Graph<N> {
     }
 
     /// Copy a node, including its values, offset by `offset`.
-    pub fn duplicate_node(&mut self, id: NodeId, offset: egui::Vec2) -> Option<NodeId> {
+    pub fn duplicate_node(&mut self, id: NodeId, offset: emath::Vec2) -> Option<NodeId> {
         let mut node = self.nodes.get(&id)?.clone();
         node.position += offset;
         Some(self.insert_node(node))
@@ -888,7 +888,7 @@ impl<N: NodeData> Graph<N> {
     /// so nothing here needs to be looked up against a library: the wires
     /// being copied were valid where they came from and connect the same two
     /// sockets when they arrive.
-    pub fn absorb(&mut self, other: &Graph<N>, offset: egui::Vec2) -> HashMap<NodeId, NodeId>
+    pub fn absorb(&mut self, other: &Graph<N>, offset: emath::Vec2) -> HashMap<NodeId, NodeId>
     where
         N: Clone,
     {
@@ -990,7 +990,7 @@ impl<N: NodeData> Graph<N> {
     pub fn duplicate_subgraph(
         &mut self,
         nodes: &HashSet<NodeId>,
-        offset: egui::Vec2,
+        offset: emath::Vec2,
     ) -> HashMap<NodeId, NodeId> {
         let mut mapping = HashMap::new();
         let mut sources: Vec<_> = nodes.iter().copied().collect();
@@ -1032,12 +1032,12 @@ impl<N: NodeData> Graph<N> {
 
     /// The bounding box of a set of nodes in graph space, using each node's
     /// stored width and the supplied height lookup.
-    pub fn bounds(&self, height_of: impl Fn(&Node<N>) -> f32) -> Option<egui::Rect> {
-        let mut bounds: Option<egui::Rect> = None;
+    pub fn bounds(&self, height_of: impl Fn(&Node<N>) -> f32) -> Option<emath::Rect> {
+        let mut bounds: Option<emath::Rect> = None;
         for node in self.nodes.values() {
-            let rect = egui::Rect::from_min_size(
+            let rect = emath::Rect::from_min_size(
                 node.position,
-                egui::vec2(node.width, height_of(node)),
+                emath::vec2(node.width, height_of(node)),
             );
             bounds = Some(bounds.map_or(rect, |b| b.union(rect)));
         }
@@ -1045,7 +1045,7 @@ impl<N: NodeData> Graph<N> {
     }
 
     /// Shift every node by `delta`.
-    pub fn translate(&mut self, delta: egui::Vec2) {
+    pub fn translate(&mut self, delta: emath::Vec2) {
         for node in self.nodes.values_mut() {
             node.position += delta;
         }

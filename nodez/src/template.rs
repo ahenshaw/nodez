@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use egui::Color32;
+use ecolor::Color32;
 
 use crate::types::{DataTypeId, TypeRegistry};
 use crate::value::Value;

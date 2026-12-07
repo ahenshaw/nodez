@@ -1,6 +1,7 @@
 //! Tests for the graph model: typing rules, cycle refusal and traversal.
 
-use nodez::egui::{self, Color32, pos2};
+use nodez::ecolor::Color32;
+use nodez::emath::{self, pos2};
 use nodez::{
     ConnectError, Graph, LayoutOptions, NodeId, NodeLibrary, NodeTemplate, SocketSpec, TemplateId,
     Value, Widget,
@@ -244,7 +245,7 @@ fn duplicating_a_subgraph_keeps_internal_wires() {
     graph.connect(&f.library, (b, "out"), (outside, "value")).unwrap();
 
     let selection = [a, b].into_iter().collect();
-    let mapping = graph.duplicate_subgraph(&selection, egui::vec2(20.0, 20.0));
+    let mapping = graph.duplicate_subgraph(&selection, emath::vec2(20.0, 20.0));
 
     assert_eq!(mapping.len(), 2);
     assert_eq!(graph.node_count(), 5);
@@ -289,7 +290,7 @@ fn validate_repairs_a_graph_against_a_changed_library() {
 }
 
 /// Three nodes of deliberately different sizes, placed by hand.
-fn scattered() -> (Fixture, Graph, Vec<nodez::NodeId>, Vec<egui::Vec2>) {
+fn scattered() -> (Fixture, Graph, Vec<nodez::NodeId>, Vec<emath::Vec2>) {
     let f = fixture();
     let mut graph = Graph::new();
     let ids: Vec<_> = [pos2(0.0, 0.0), pos2(40.0, 200.0), pos2(90.0, 500.0)]
@@ -299,9 +300,9 @@ fn scattered() -> (Fixture, Graph, Vec<nodez::NodeId>, Vec<egui::Vec2>) {
     // Widths and heights differ, so edge alignment and center alignment
     // cannot accidentally agree.
     let sizes = vec![
-        egui::vec2(100.0, 40.0),
-        egui::vec2(200.0, 60.0),
-        egui::vec2(60.0, 100.0),
+        emath::vec2(100.0, 40.0),
+        emath::vec2(200.0, 60.0),
+        emath::vec2(60.0, 100.0),
     ];
     (f, graph, ids, sizes)
 }
@@ -345,13 +346,13 @@ fn align_reports_only_what_moved() {
     let (_f, mut graph, ids, _sizes) = scattered();
     // ids[0] is already the leftmost, so a left-align must not claim it moved.
     let moved = nodez::align(&mut graph, ids.clone(), nodez::Align::Left, |_g, _n| {
-        egui::vec2(100.0, 40.0)
+        emath::vec2(100.0, 40.0)
     });
     assert_eq!(moved, vec![ids[1], ids[2]]);
 
     // Running it again is a no-op.
     let again = nodez::align(&mut graph, ids, nodez::Align::Left, |_g, _n| {
-        egui::vec2(100.0, 40.0)
+        emath::vec2(100.0, 40.0)
     });
     assert!(again.is_empty());
 }
@@ -400,7 +401,7 @@ fn distribute_with_a_fixed_gap_stacks_from_the_first() {
         ids.clone(),
         nodez::Axis::Y,
         nodez::Spacing::Fixed(10.0),
-        |_g, _n| egui::vec2(100.0, 40.0),
+        |_g, _n| emath::vec2(100.0, 40.0),
     );
     let y = |id| graph.node(id).unwrap().position.y;
     assert_eq!(y(ids[0]), 0.0);
@@ -413,7 +414,7 @@ fn aligning_fewer_than_two_nodes_does_nothing() {
     let (_f, mut graph, ids, _sizes) = scattered();
     let before = graph.node(ids[0]).unwrap().position;
     let moved = nodez::align(&mut graph, [ids[0]], nodez::Align::Right, |_g, _n| {
-        egui::vec2(100.0, 40.0)
+        emath::vec2(100.0, 40.0)
     });
     assert!(moved.is_empty());
     assert_eq!(graph.node(ids[0]).unwrap().position, before);
@@ -432,7 +433,7 @@ fn spanning() -> (Fixture, Graph, Vec<nodez::NodeId>) {
         graph.connect(&f.library, (from, "out"), (to, "parts")).unwrap();
     }
     graph.connect(&f.library, (a, "out"), (d, "parts")).unwrap();
-    let size = |_: &Graph, _: &nodez::Node| egui::vec2(120.0, 60.0);
+    let size = |_: &Graph, _: &nodez::Node| emath::vec2(120.0, 60.0);
     nodez::layered(&mut graph, &LayoutOptions::default(), size).unwrap();
     (f, graph, vec![a, b, c, d])
 }
@@ -440,7 +441,7 @@ fn spanning() -> (Fixture, Graph, Vec<nodez::NodeId>) {
 #[test]
 fn routing_bends_only_the_wires_that_span_columns() {
     let (_f, mut graph, ids) = spanning();
-    let size = |_: &Graph, _: &nodez::Node| egui::vec2(120.0, 60.0);
+    let size = |_: &Graph, _: &nodez::Node| emath::vec2(120.0, 60.0);
     let anchors = |_: &Graph, _: &nodez::SocketRef, _: nodez::SocketKind, _: Option<u32>| None;
     nodez::route_links(&mut graph, &nodez::RouteOptions::default(), size, anchors).unwrap();
 
@@ -470,13 +471,13 @@ fn routing_bends_only_the_wires_that_span_columns() {
 #[test]
 fn a_routed_wire_clears_the_nodes_it_passes() {
     let (_f, mut graph, ids) = spanning();
-    let size = |_: &Graph, _: &nodez::Node| egui::vec2(120.0, 60.0);
+    let size = |_: &Graph, _: &nodez::Node| emath::vec2(120.0, 60.0);
     let anchors = |_: &Graph, _: &nodez::SocketRef, _: nodez::SocketKind, _: Option<u32>| None;
     nodez::route_links(&mut graph, &nodez::RouteOptions::default(), size, anchors).unwrap();
 
-    let blockers: Vec<egui::Rect> = [ids[1], ids[2]]
+    let blockers: Vec<emath::Rect> = [ids[1], ids[2]]
         .iter()
-        .map(|id| egui::Rect::from_min_size(graph.node(*id).unwrap().position, egui::vec2(120.0, 60.0)))
+        .map(|id| emath::Rect::from_min_size(graph.node(*id).unwrap().position, emath::vec2(120.0, 60.0)))
         .collect();
     let long = graph
         .connections()
@@ -492,7 +493,7 @@ fn a_routed_wire_clears_the_nodes_it_passes() {
 #[test]
 fn routing_can_be_undone() {
     let (_f, mut graph, _ids) = spanning();
-    let size = |_: &Graph, _: &nodez::Node| egui::vec2(120.0, 60.0);
+    let size = |_: &Graph, _: &nodez::Node| emath::vec2(120.0, 60.0);
     let anchors = |_: &Graph, _: &nodez::SocketRef, _: nodez::SocketKind, _: Option<u32>| None;
     nodez::route_links(&mut graph, &nodez::RouteOptions::default(), size, anchors).unwrap();
     assert!(graph.connections().any(|c| !c.waypoints.is_empty()));
@@ -507,7 +508,7 @@ fn routing_can_be_undone() {
 #[test]
 fn routing_is_idempotent() {
     let (_f, mut graph, _ids) = spanning();
-    let size = |_: &Graph, _: &nodez::Node| egui::vec2(120.0, 60.0);
+    let size = |_: &Graph, _: &nodez::Node| emath::vec2(120.0, 60.0);
     let anchors = |_: &Graph, _: &nodez::SocketRef, _: nodez::SocketKind, _: Option<u32>| None;
     nodez::route_links(&mut graph, &nodez::RouteOptions::default(), size, anchors).unwrap();
     let once: Vec<_> = graph.connections().map(|c| c.waypoints.clone()).collect();
@@ -640,7 +641,7 @@ fn layered_layout_sorts_into_columns() {
     graph.connect(&f.library, (b, "out"), (c, "value")).unwrap();
 
     nodez::layered(&mut graph, &LayoutOptions::default(), |_graph, _node| {
-        egui::vec2(160.0, 80.0)
+        emath::vec2(160.0, 80.0)
     })
     .unwrap();
 
@@ -675,7 +676,7 @@ fn a_node_sits_beside_what_it_feeds() {
     graph.connect(&f.library, (late, "out"), (three, "parts")).unwrap();
 
     nodez::layered(&mut graph, &LayoutOptions::default(), |_graph, _node| {
-        egui::vec2(160.0, 80.0)
+        emath::vec2(160.0, 80.0)
     })
     .unwrap();
 
@@ -704,7 +705,7 @@ fn a_node_lands_level_with_what_feeds_it() {
     graph.connect(&f.library, (b, "out"), (both, "parts")).unwrap();
 
     nodez::layered(&mut graph, &LayoutOptions::default(), |_graph, _node| {
-        egui::vec2(160.0, 80.0)
+        emath::vec2(160.0, 80.0)
     })
     .unwrap();
 
@@ -937,7 +938,7 @@ fn to_json_keeps_everything_a_graph_looks_like() {
     graph.node_mut(j).unwrap().set_param("separator", "-");
     graph.connect(&f.library, (a, "out"), (j, "parts")).unwrap();
     graph.raise_node(a);
-    graph.set_view(Some(nodez::View { pan: egui::vec2(-50.0, 20.0), zoom: 0.75 }));
+    graph.set_view(Some(nodez::View { pan: emath::vec2(-50.0, 20.0), zoom: 0.75 }));
 
     let json = graph.to_json(&f.library).unwrap();
     let (restored, repairs) = Graph::<nodez::DynNode>::from_json(&json, &f.library).unwrap();

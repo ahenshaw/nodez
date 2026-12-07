@@ -1,10 +1,11 @@
 //! Node layout: where every row, socket and widget sits.
 //!
-//! Layout is computed analytically rather than by egui's layout pass, so wires
-//! can be drawn behind nodes in the same frame the nodes are laid out, and so a
-//! graph can be measured without an `egui::Ui` at hand.
+//! Layout is computed analytically rather than by a GUI toolkit's layout pass,
+//! so wires can be drawn behind nodes in the same frame the nodes are laid out,
+//! a graph can be measured without a UI at hand, and every front end draws a
+//! node the same size.
 
-use egui::{Pos2, Rect, Vec2, pos2, vec2};
+use emath::{Pos2, Rect, Vec2, pos2, vec2};
 
 use crate::graph::{Graph, Node, NodeData, NodeId, SocketKind};
 use crate::template::{NodeLibrary, NodeTemplate, Widget};
@@ -246,7 +247,6 @@ fn collapsed_width(width: f32, style: &EditorStyle) -> f32 {
     (width * 0.55).max(style.min_node_width)
 }
 
-/// Lay a node out in screen space.
 /// Where one of a node's wires attaches, in graph space.
 ///
 /// Routing needs this rather than the node's edge: a wire leaves a socket, and
@@ -278,7 +278,8 @@ pub fn socket_anchor<N: NodeData>(
     .map(|socket| socket.center)
 }
 
-pub(crate) fn node_geometry<N: NodeData>(
+/// Lay a node out in screen space.
+pub fn node_geometry<N: NodeData>(
     graph: &Graph<N>,
     library: &NodeLibrary,
     node: &Node<N>,
@@ -567,7 +568,7 @@ fn segment_pull(from: Pos2, to: Pos2, style: &EditorStyle, zoom: f32) -> f32 {
 /// turning before each one and has finished turning after it. Bending *at* a
 /// corner instead would carry the wire past it — still descending as it met
 /// the socket's height — and take a reverse bend to come back.
-pub(crate) fn wire_path(
+pub fn wire_path(
     from: Pos2,
     to: Pos2,
     waypoints: &[Pos2],
@@ -641,7 +642,7 @@ fn viewport_scaled(len: f32, zoom: f32) -> f32 {
 }
 
 /// Sample a cubic bezier, used for hit-testing wires.
-pub(crate) fn bezier_point(points: &[Pos2; 4], t: f32) -> Pos2 {
+pub fn bezier_point(points: &[Pos2; 4], t: f32) -> Pos2 {
     let u = 1.0 - t;
     let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
     pos2(
@@ -651,7 +652,7 @@ pub(crate) fn bezier_point(points: &[Pos2; 4], t: f32) -> Pos2 {
 }
 
 /// Shortest distance from `p` to a sampled cubic bezier.
-pub(crate) fn distance_to_bezier(points: &[Pos2; 4], p: Pos2, samples: usize) -> f32 {
+pub fn distance_to_bezier(points: &[Pos2; 4], p: Pos2, samples: usize) -> f32 {
     let mut best = f32::INFINITY;
     let mut previous = points[0];
     for i in 1..=samples {
@@ -684,7 +685,7 @@ mod tests {
     /// stood in the way.
     fn crowded() -> (NodeLibrary, crate::Graph) {
         let mut library = NodeLibrary::new();
-        let ty = library.types.add("T", egui::Color32::GRAY);
+        let ty = library.types.add("T", ecolor::Color32::GRAY);
         let source = library.register(
             NodeTemplate::new("source", "Source").output(SocketSpec::new("out", ty)),
         );

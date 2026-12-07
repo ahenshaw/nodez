@@ -22,7 +22,8 @@
 //! here, so the templates below mirror them: same sockets, same params, same
 //! labels, and so the same sizes out of [`node_size`].
 
-use egui::{Color32, Pos2, Rect, pos2};
+use ecolor::Color32;
+use emath::{Pos2, Rect, pos2};
 
 use super::geometry::{bezier_point, wire_path};
 use super::style::EditorStyle;

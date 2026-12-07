@@ -1,0 +1,48 @@
+[package]
+name = "nodez-blit"
+description = "The nodez node editor, drawn with the blit immediate-mode UI toolkit."
+keywords = ["blit", "node", "graph", "editor", "gui"]
+categories = ["gui"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# blit is not on crates.io beyond its core, so this crate takes it from git
+# and cannot be published until blit is.
+publish = false
+
+[features]
+default = ["desktop"]
+# `nodez_blit::run`: a native window around the editor, on X11, Wayland or
+# macOS, rendered on the CPU.
+desktop = [
+    "dep:blit-desktop",
+    "dep:blit-text-parley",
+    "dep:epaint_default_fonts",
+    "dep:winit",
+    "dep:softbuffer",
+]
+
+[dependencies]
+nodez = { path = "../nodez", version = "0.8.4", default-features = false, features = ["serde"] }
+blit = { package = "blit-ui", git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
+blit-gui = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
+blit-desktop = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b", features = ["cpu"], optional = true }
+blit-text-parley = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b", optional = true }
+# The fonts egui ships with, so text looks as it does in the egui editor.
+epaint_default_fonts = { version = "0.36", optional = true }
+
+# blit-desktop builds winit and softbuffer for Wayland only. Naming them here
+# with X11 as well turns that on in the very same crates, so the window opens
+# on an X11 session too.
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"], optional = true }
+softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"], optional = true }
+
+[dev-dependencies]
+nodez = { path = "../nodez", default-features = false, features = ["serde", "derive"] }
+
+[[example]]
+name = "blit_quickstart"
+required-features = ["desktop"]

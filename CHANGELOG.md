@@ -8,6 +8,28 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+The editor can be drawn by something other than egui.
+
+### Added
+
+- `nodez-blit`, a new crate: the node editor drawn with
+  [blit](https://github.com/nicoburniske/blit). It moves, selects, wires, pans,
+  zooms and deletes, and `nodez_blit::run` opens a window on X11, Wayland or
+  macOS. It takes blit from git and is not published.
+- An `egui` feature, on by default, for `NodeEditor` and everything else that
+  needs egui. Without it `nodez` is the graph, its layout and the editor
+  geometry, on egui's own `emath` and `ecolor` crates, re-exported as
+  `nodez::emath` and `nodez::ecolor`.
+- `nodez::ui::wire_mesh`, the triangles of a tapered two-color wire, and
+  `nodez::ui::node_geometry`, `wire_path`, `bezier_point` and
+  `distance_to_bezier`, so another front end draws what the egui editor draws.
+
+### Changed
+
+- `EditorStyle::box_select_stroke` is now `box_select_outline` and
+  `box_select_outline_width`, so the style needs no egui type.
+- `EditorAction` no longer needs the `egui` feature. Its path is unchanged.
+
 ## [0.8.4] — 2026-10-22
 
 The quickstart shows a struct that is its own node.

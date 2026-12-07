@@ -1,6 +1,7 @@
 //! Colors and metrics for the editor, defaulting to Blender's dark theme.
 
-use egui::{Color32, Stroke, Vec2};
+use ecolor::Color32;
+use emath::Vec2;
 
 /// Everything the editor needs to draw itself.
 ///
@@ -108,7 +109,8 @@ pub struct EditorStyle {
 
     // -------------------------------------------------------- selection
     pub box_select_fill: Color32,
-    pub box_select_stroke: Stroke,
+    pub box_select_outline: Color32,
+    pub box_select_outline_width: f32,
 
     // ------------------------------------------------------------- zoom
     pub min_zoom: f32,
@@ -182,7 +184,8 @@ impl EditorStyle {
             wire_highlight: Color32::from_rgb(0xED, 0x72, 0x1E),
 
             box_select_fill: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 0x18),
-            box_select_stroke: Stroke::new(1.0, Color32::from_rgb(0xD0, 0xD0, 0xD0)),
+            box_select_outline: Color32::from_rgb(0xD0, 0xD0, 0xD0),
+            box_select_outline_width: 1.0,
 
             min_zoom: 0.2,
             max_zoom: 2.5,
@@ -206,91 +209,9 @@ impl EditorStyle {
             missing_input: Color32::from_rgb(0xC0, 0x44, 0x18),
             wire_dragging: Color32::from_rgb(0x30, 0x30, 0x30),
             box_select_fill: Color32::from_rgba_unmultiplied(0x00, 0x00, 0x00, 0x18),
-            box_select_stroke: Stroke::new(1.0, Color32::from_rgb(0x30, 0x30, 0x30)),
+            box_select_outline: Color32::from_rgb(0x30, 0x30, 0x30),
+            box_select_outline_width: 1.0,
             ..Self::blender_dark()
         }
     }
-}
-
-/// Scale an egui style so widgets drawn inside a node match the editor zoom.
-pub(crate) fn scaled_style(base: &egui::Style, zoom: f32) -> egui::Style {
-    let mut style = base.clone();
-    for font in style.text_styles.values_mut() {
-        font.size = (font.size * zoom).max(1.0);
-    }
-    let spacing = &mut style.spacing;
-    spacing.item_spacing *= zoom;
-    spacing.button_padding *= zoom;
-    spacing.interact_size *= zoom;
-    spacing.indent *= zoom;
-    spacing.slider_width *= zoom;
-    spacing.slider_rail_height *= zoom;
-    spacing.combo_width *= zoom;
-    spacing.text_edit_width *= zoom;
-    spacing.icon_width *= zoom;
-    spacing.icon_width_inner *= zoom;
-    spacing.icon_spacing *= zoom;
-
-    for visuals in [
-        &mut style.visuals.widgets.noninteractive,
-        &mut style.visuals.widgets.inactive,
-        &mut style.visuals.widgets.hovered,
-        &mut style.visuals.widgets.active,
-        &mut style.visuals.widgets.open,
-    ] {
-        visuals.corner_radius = egui::CornerRadius::same(
-            (f32::from(visuals.corner_radius.nw) * zoom).round().clamp(0.0, 255.0) as u8,
-        );
-        visuals.bg_stroke.width *= zoom;
-        visuals.fg_stroke.width *= zoom;
-        visuals.expansion *= zoom;
-    }
-    style
-}
-
-/// The widget palette used inside node bodies: flat, dark, Blender-ish.
-pub(crate) fn node_widget_visuals(style: &EditorStyle, base: &egui::Style) -> egui::Style {
-    let mut out = base.clone();
-    let dark = style.background.r() < 128;
-    let (fill, hover, active, text) = if dark {
-        (
-            Color32::from_rgb(0x36, 0x36, 0x36),
-            Color32::from_rgb(0x42, 0x42, 0x42),
-            Color32::from_rgb(0x4C, 0x4C, 0x4C),
-            style.body_text,
-        )
-    } else {
-        (
-            Color32::from_rgb(0xD8, 0xD8, 0xD8),
-            Color32::from_rgb(0xCA, 0xCA, 0xCA),
-            Color32::from_rgb(0xBC, 0xBC, 0xBC),
-            style.body_text,
-        )
-    };
-
-    out.visuals.override_text_color = Some(text);
-    out.visuals.extreme_bg_color = fill;
-    out.visuals.selection.bg_fill = Color32::from_rgb(0x47, 0x72, 0xB3);
-
-    let radius = egui::CornerRadius::same(3);
-    for (visuals, bg) in [
-        (&mut out.visuals.widgets.noninteractive, fill),
-        (&mut out.visuals.widgets.inactive, fill),
-        (&mut out.visuals.widgets.hovered, hover),
-        (&mut out.visuals.widgets.active, active),
-        (&mut out.visuals.widgets.open, hover),
-    ] {
-        visuals.bg_fill = bg;
-        visuals.weak_bg_fill = bg;
-        visuals.corner_radius = radius;
-        visuals.bg_stroke = Stroke::NONE;
-        visuals.fg_stroke = Stroke::new(1.0, text);
-        visuals.expansion = 0.0;
-    }
-    out.spacing.button_padding = Vec2::new(4.0, 1.0);
-    out.spacing.item_spacing = Vec2::new(4.0, 2.0);
-    out.spacing.interact_size = Vec2::new(0.0, style.row_height);
-    out.spacing.icon_width = style.row_height * 0.8;
-    out.spacing.icon_width_inner = style.row_height * 0.5;
-    out
 }

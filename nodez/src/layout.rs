@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
-use egui::{Pos2, Rect, Vec2, pos2};
+use emath::{Pos2, Rect, Vec2, pos2};
 
 use crate::graph::{
     ConnectionId, CycleError, Graph, Node, NodeData, NodeId, SocketKind, SocketRef,

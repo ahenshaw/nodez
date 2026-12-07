@@ -11,7 +11,7 @@
 
 use std::cmp::Ordering;
 
-use egui::{Pos2, Rect, pos2};
+use emath::{Pos2, Rect, pos2};
 
 use super::geometry::{bezier_point, wire_path};
 use super::style::EditorStyle;
@@ -51,7 +51,7 @@ impl Rng {
 /// that ignores anchors would aim.
 fn library() -> (NodeLibrary, Vec<TemplateId>) {
     let mut library = NodeLibrary::new();
-    let ty = library.types.add("T", egui::Color32::GRAY);
+    let ty = library.types.add("T", ecolor::Color32::GRAY);
 
     let mut templates = Vec::new();
     for inputs in 1..=4 {
@@ -152,7 +152,7 @@ fn route_costing(rng: &mut Rng, jitter: f32, cross: f32) -> Routed {
             let dx = (rng.range(0, 200) as f32 / 100.0 - 1.0) * jitter;
             let dy = (rng.range(0, 200) as f32 / 100.0 - 1.0) * jitter;
             let was = graph.node(id).unwrap().position;
-            graph.node_mut(id).unwrap().position = was + egui::vec2(dx, dy);
+            graph.node_mut(id).unwrap().position = was + emath::vec2(dx, dy);
 
             let box_of = |g: &Graph, id| {
                 let n = g.node(id).unwrap();
