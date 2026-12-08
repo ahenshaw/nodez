@@ -25,7 +25,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::graph::{Graph, NodeId, SocketRef};
+use crate::graph::{Graph, NodeData, NodeId, SocketRef};
 use crate::template::{NodeLibrary, NodeTemplate, ParamSpec, SocketSpec, TemplateId, Widget};
 use crate::types::DataTypeId;
 
@@ -336,22 +336,73 @@ impl Graph {
             let Some(node) = next else {
                 return out;
             };
-            expand(&mut out, library, node);
+            expand(&mut out, library, node, Place::Origin);
         }
     }
 }
 
-/// Replace one group node with the graph behind it.
-fn expand(graph: &mut Graph, library: &NodeLibrary, at: NodeId) {
+impl<N: NodeData> Graph<N> {
+    /// Ungroup one group node: put the nodes inside it back in its place.
+    ///
+    /// The interior is copied in centred where the group node was, so a
+    /// group made with [`make_group`] and not moved since comes apart with
+    /// its nodes exactly where they were before. The wires that met the
+    /// group's sockets are reconnected to whatever the pads were wired to
+    /// inside, and the pads and the group node go. A multi-input keeps the order of its wires. Groups inside the
+    /// group stay groups; ungroup them in turn.
+    ///
+    /// The group stays in the library, so other nodes of it are untouched.
+    /// Returns the nodes that came out, or nothing if `node` is not a group.
+    pub fn ungroup(&mut self, library: &NodeLibrary, node: NodeId) -> Vec<NodeId> {
+        expand(self, library, node, Place::Middle)
+    }
+}
+
+/// Where a group's interior goes when it is put back in the graph.
+#[derive(Clone, Copy)]
+enum Place {
+    /// The interior's own origin on the group node's corner, as flattening
+    /// has always done.
+    Origin,
+    /// The average of the interior's nodes on the group node, which is where
+    /// [`make_group`] puts a group node: the nodes land where they were.
+    Middle,
+}
+
+/// Replace one group node with the graph behind it, and say which nodes came
+/// out.
+fn expand<N: NodeData>(
+    graph: &mut Graph<N>,
+    library: &NodeLibrary,
+    at: NodeId,
+    place: Place,
+) -> Vec<NodeId> {
     let (Some(node), Some(inside)) = (graph.node(at), graph.node(at).and_then(|n| library.group(n.template)))
     else {
-        return;
+        return Vec::new();
     };
-    let offset = node.position.to_vec2();
     let template = node.template;
+    let pad_templates: Vec<TemplateId> = [INPUT_PAD, OUTPUT_PAD]
+        .into_iter()
+        .filter_map(|kind| library.id(kind))
+        .collect();
+    let offset = match place {
+        Place::Origin => node.position.to_vec2(),
+        Place::Middle => {
+            let (sum, count) = inside
+                .nodes()
+                .filter(|n| !pad_templates.contains(&n.template))
+                .fold((emath::Vec2::ZERO, 0.0), |(sum, count), n| {
+                    (sum + n.position.to_vec2(), count + 1.0)
+                });
+            let middle = if count > 0.0 { sum / count } else { emath::Vec2::ZERO };
+            node.position - middle.to_pos2()
+        }
+    };
 
-    // Copy the interior in, remembering where each of its nodes landed.
-    let mapping = graph.absorb(inside, offset);
+    // Copy the interior in, remembering where each of its nodes landed. The
+    // copy keeps the interior's node ids, so the pads can be found in it.
+    let mapping = graph.absorb(&inside.convert::<N>(library), offset);
 
     // The pads, so the wires that met the group's sockets can be rejoined to
     // whatever those pads stood for.
@@ -394,10 +445,16 @@ fn expand(graph: &mut Graph, library: &NodeLibrary, at: NodeId) {
 
     // The pads and the group node itself have done their work, and have no
     // wires left to take with them.
-    for id in pads {
-        graph.remove_node(id);
+    for id in &pads {
+        graph.remove_node(*id);
     }
     graph.remove_node(at);
+    let mut out: Vec<NodeId> = mapping
+        .into_values()
+        .filter(|id| !pads.contains(id))
+        .collect();
+    out.sort_unstable();
+    out
 }
 
 /// Where each pad's wires go once the interior has been copied in: for an
@@ -978,6 +1035,83 @@ mod tests {
             .filter_map(|n| n.input_value("value"))
             .any(|v| v.as_str() == Some("left side"));
         assert!(kept, "the text node's own value survived the flattening");
+    }
+
+    /// Ungrouping one node puts its inside back where it was, wired as it
+    /// was through the group, and leaves every other node of the group alone.
+    #[test]
+    fn ungrouping_puts_the_inside_back_in_the_groups_place() {
+        let (mut library, _) = fixture();
+        let body = inside(&library);
+        library.register_group("pair", "Pair", "Group", body).unwrap();
+
+        let mut graph = Graph::new();
+        let add = |graph: &mut Graph, id: &str, at: emath::Pos2| {
+            graph.add_node(&library, library.id(id).unwrap(), at)
+        };
+        let one = add(&mut graph, "text", pos2(0.0, 0.0));
+        let two = add(&mut graph, "text", pos2(0.0, 100.0));
+        let pair = add(&mut graph, "pair", pos2(300.0, 40.0));
+        let other = add(&mut graph, "pair", pos2(300.0, 400.0));
+        let out = add(&mut graph, "sink", pos2(600.0, 40.0));
+        graph.connect(&library, (one, "out"), (pair, "left")).unwrap();
+        graph.connect(&library, (two, "out"), (pair, "right")).unwrap();
+        graph.connect(&library, (pair, "joined"), (out, "value")).unwrap();
+
+        let came_out = graph.ungroup(&library, pair);
+
+        // Only the Join was inside, once the pads are gone.
+        assert_eq!(came_out.len(), 1);
+        let join = graph.node(came_out[0]).unwrap();
+        assert_eq!(library.expect(join.template).id, "join");
+        assert_eq!(join.position, pos2(300.0, 40.0), "centred on the group");
+        assert!(!graph.contains_node(pair));
+        assert!(graph.contains_node(other), "the other Pair is still a Pair");
+        assert!(graph.nodes().all(|n| {
+            let id = &library.expect(n.template).id;
+            id != INPUT_PAD && id != OUTPUT_PAD
+        }));
+
+        // The wires that went through the group go to the Join now.
+        let join = join.id;
+        let into: Vec<NodeId> = graph
+            .connections()
+            .filter(|c| c.to.node == join)
+            .map(|c| c.from.node)
+            .collect();
+        assert_eq!(into.len(), 2);
+        assert!(into.contains(&one) && into.contains(&two));
+        assert!(graph.connections().any(|c| c.from.node == join && c.to.node == out));
+        assert_eq!(graph.connection_count(), 3);
+    }
+
+    /// Grouping then ungrouping gives a multi-input its wires back in the
+    /// same order.
+    #[test]
+    fn ungrouping_what_was_grouped_keeps_list_order() {
+        let (mut library, _) = fixture();
+        let (mut graph, texts, list) = three_into_a_list(&library);
+        let chosen: HashSet<NodeId> = [texts[1]].into_iter().collect();
+        let node =
+            make_group(&mut graph, &mut library, &chosen, "grouped", "Grouped", "Group").unwrap();
+        let came_out = graph.ungroup(&library, node);
+        assert_eq!(came_out.len(), 1);
+        assert_eq!(list_order(&graph, list), ["0", "1", "2"]);
+        assert_eq!(
+            graph.node(came_out[0]).unwrap().position,
+            pos2(0.0, 100.0),
+            "back where it was before it was grouped"
+        );
+    }
+
+    /// A node that is not a group is left as it is.
+    #[test]
+    fn ungrouping_a_plain_node_does_nothing() {
+        let (library, _) = fixture();
+        let (mut graph, texts, _) = three_into_a_list(&library);
+        assert!(graph.ungroup(&library, texts[0]).is_empty());
+        assert_eq!(graph.node_count(), 4);
+        assert_eq!(graph.connection_count(), 3);
     }
 
     /// A group inside a group opens all the way down.

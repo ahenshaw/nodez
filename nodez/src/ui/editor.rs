@@ -791,7 +791,8 @@ impl NodeEditor {
             self.state.interaction = Interaction::Idle;
         }
 
-        self.node_context_menu(&response, geom.id, ops, actions);
+        let is_group = library.is_group(template_id);
+        self.node_context_menu(&response, geom.id, is_group, ops, actions);
 
         // Resize grip on the right edge.
         let grip = geom.resize_handle(5.0 * zoom);
@@ -1182,6 +1183,7 @@ impl NodeEditor {
         &mut self,
         response: &Response,
         node: NodeId,
+        is_group: bool,
         ops: &mut Vec<Op>,
         actions: &mut Vec<EditorAction>,
     ) {
@@ -1193,6 +1195,10 @@ impl NodeEditor {
             }
             if ui.button("Duplicate").clicked() {
                 ops.push(Op::Duplicate);
+                ui.close();
+            }
+            if is_group && ui.button("Ungroup").clicked() {
+                ops.push(Op::Ungroup(vec![node]));
                 ui.close();
             }
             if ui.button("Collapse / Expand").clicked() {
@@ -1706,6 +1712,11 @@ impl NodeEditor {
                         actions.push(EditorAction::GroupSelection(chosen));
                     }
                 }
+                Key::G if modifiers.alt => {
+                    let mut chosen: Vec<NodeId> = self.state.selection.iter().copied().collect();
+                    chosen.sort_unstable();
+                    ops.push(Op::Ungroup(chosen));
+                }
                 Key::G if self.state.interaction.is_idle() => {
                     if let Some(p) = pointer {
                         let origins = self.selection_positions(graph);
@@ -1952,6 +1963,25 @@ impl NodeEditor {
                 }
                 true
             }
+            Op::Ungroup(ids) => {
+                let mut came_out = Vec::new();
+                for id in ids {
+                    let inside = graph.ungroup(library, id);
+                    if !inside.is_empty() {
+                        actions.push(EditorAction::NodesRemoved(vec![id]));
+                        came_out.extend(inside);
+                    }
+                }
+                if came_out.is_empty() {
+                    return false;
+                }
+                self.state.selection = came_out.iter().copied().collect();
+                self.state.active = came_out.first().copied();
+                for id in came_out {
+                    actions.push(EditorAction::NodeAdded(id));
+                }
+                true
+            }
             Op::ToggleCollapse(id) => {
                 if let Some(node) = graph.node_mut(id) {
                     node.collapsed = !node.collapsed;
@@ -2161,6 +2191,9 @@ enum Op {
     DisconnectNode(NodeId),
     DeleteSelected,
     Duplicate,
+    /// Put the insides of these nodes back in their places, those that are
+    /// groups.
+    Ungroup(Vec<NodeId>),
     ToggleCollapse(NodeId),
     ToggleCollapseSelected,
     ToggleMute(NodeId),

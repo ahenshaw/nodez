@@ -324,6 +324,7 @@ its own id, so uncategorised nodes stay distinguishable from each other.
 | `Shift`+`D` | duplicate, keeping the wires between the copies |
 | `X` / `Del` | delete the selection |
 | `H` / `M` | collapse / mute |
+| `Ctrl`+`G` / `Alt`+`G` | make a group of the selection / ungroup the selected groups |
 | `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | undo / redo any edit: a value, a wire, a node, a move |
 | `A` / `Alt`+`A` | select all / none |
 | `Home` / `.` | frame everything / the selection |
@@ -647,9 +648,13 @@ quietly dropped.
 
 In the editor, `Ctrl+G` makes a group of the selection and leaves one node in
 its place, double-clicking a group node below its header opens what is inside,
-and `Escape` comes back out. A breadcrumb in the toolbar says where you are and
-takes you back. Leaving re-reads the interface off the pads, so adding a pad
-while you are inside adds a socket to every instance.
+and `Escape` comes back out. `Alt+G`, or Ungroup in a group node's right-click
+menu, does the reverse: the nodes inside come back where the group node was,
+wired as they were through it, and the group stays in the library for any
+other node of it. In code that is `graph.ungroup(&library, node)`. A
+breadcrumb in the toolbar says where you are and takes you back. Leaving
+re-reads the interface off the pads, so adding a pad while you are inside adds
+a socket to every instance.
 
 Not `Tab`, which is what Blender uses and what this wanted to be: egui moves
 focus when it sees a Tab, before any widget is asked about it, so a Tab pressed

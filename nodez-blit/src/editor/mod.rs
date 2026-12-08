@@ -642,6 +642,8 @@ enum Popup {
         node: NodeId,
         at: Pos2,
         align_open: bool,
+        /// Whether the node is a group, which can be ungrouped.
+        group: bool,
     },
     Combo {
         field: Field,
@@ -684,6 +686,7 @@ enum Target {
 enum Item {
     Rename,
     Duplicate,
+    Ungroup,
     Collapse,
     Mute,
     Align,

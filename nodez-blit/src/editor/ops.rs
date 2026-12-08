@@ -292,6 +292,33 @@ impl NodeEditor {
         out.changed = true;
     }
 
+    /// Put the insides of these nodes back in their places, those that are
+    /// groups, and select what came out.
+    pub(super) fn ungroup<N: NodeData>(
+        &mut self,
+        ids: &[NodeId],
+        library: &NodeLibrary,
+        graph: &mut Graph<N>,
+        out: &mut Frame,
+    ) {
+        let mut came_out = Vec::new();
+        for &id in ids {
+            let inside = graph.ungroup(library, id);
+            if !inside.is_empty() {
+                out.actions.push(EditorAction::NodesRemoved(vec![id]));
+                came_out.extend(inside);
+            }
+        }
+        if came_out.is_empty() {
+            return;
+        }
+        self.state.selection = came_out.iter().copied().collect();
+        self.state.active = came_out.first().copied();
+        out.actions
+            .extend(came_out.into_iter().map(EditorAction::NodeAdded));
+        out.changed = true;
+    }
+
     /// Collapse the nodes unless all already are, then expand them.
     pub(super) fn toggle_collapse<N: NodeData>(
         &mut self,

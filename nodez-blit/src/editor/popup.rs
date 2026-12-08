@@ -135,9 +135,12 @@ impl NodeEditor {
                     scroll,
                 );
             }
-            Popup::NodeMenu { at, align_open, .. } => {
-                self.draw_node_menu(list, context, at, align_open)
-            }
+            Popup::NodeMenu {
+                at,
+                align_open,
+                group,
+                ..
+            } => self.draw_node_menu(list, context, at, align_open, group),
             Popup::Combo { field, rect } => {
                 self.draw_combo(list, context, library, graph, field, rect)
             }
@@ -324,7 +327,7 @@ impl NodeEditor {
     }
 
     /// The node menu's entries, with whether each can be picked now.
-    fn node_items(&self) -> Vec<Option<(Item, String, bool)>> {
+    fn node_items(&self, group: bool) -> Vec<Option<(Item, String, bool)>> {
         let many = self.state.selection.len() > 1;
         let mut items = vec![
             Some((Item::Rename, "Rename\u{2026}".to_owned(), true)),
@@ -333,9 +336,15 @@ impl NodeEditor {
             Some((Item::Mute, "Mute / Unmute".to_owned(), true)),
             Some((Item::Align, "Align".to_owned(), many)),
             None,
+        ];
+        if group {
+            items.insert(2, Some((Item::Ungroup, "Ungroup".to_owned(), true)));
+        }
+        items.extend([
+
             Some((Item::DisconnectAll, "Disconnect all".to_owned(), true)),
             Some((Item::Delete, "Delete".to_owned(), true)),
-        ];
+        ]);
         if !self.node_menu.is_empty() {
             items.push(None);
         }
@@ -439,8 +448,9 @@ impl NodeEditor {
         context: &mut C,
         at: Pos2,
         align_open: bool,
+        group: bool,
     ) {
-        let items = self.node_items();
+        let items = self.node_items(group);
         let open = align_open.then_some(Item::Align);
         let rect = self.draw_items(list, context, at, &items, open);
         if align_open {
@@ -624,6 +634,7 @@ impl NodeEditor {
             node,
             at,
             align_open,
+            group,
         }) = self.state.popup.clone()
         else {
             return;
@@ -633,6 +644,7 @@ impl NodeEditor {
                 node,
                 at,
                 align_open: !align_open,
+                group,
             });
             return;
         }
@@ -649,6 +661,7 @@ impl NodeEditor {
                 }
             }
             Item::Duplicate => self.duplicate(graph, out),
+            Item::Ungroup => self.ungroup(&[node], library, graph, out),
             Item::Collapse => {
                 self.toggle_collapse(&std::collections::HashSet::from([node]), graph, out)
             }

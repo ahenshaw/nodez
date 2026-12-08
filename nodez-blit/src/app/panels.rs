@@ -242,7 +242,7 @@ impl<N: NodeData> EditorApp<N> {
             &mut row,
             "LMB select / box  \u{2022}  MMB or 2-finger pan  \u{2022}  wheel / ctrl+scroll zoom  \
              \u{2022}  Shift+A add  \u{2022}  G grab  \u{2022}  X delete  \u{2022}  H collapse  \
-             \u{2022}  M mute  \u{2022}  Ctrl+drag cut  \u{2022}  Ctrl+G group  \u{2022}  double-click to open",
+             \u{2022}  M mute  \u{2022}  Ctrl+drag cut  \u{2022}  Ctrl+G group  \u{2022}  Alt+G ungroup  \u{2022}  double-click to open",
             SMALL,
             theme.weak,
         );

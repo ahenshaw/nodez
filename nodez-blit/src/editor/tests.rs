@@ -551,3 +551,38 @@ fn a_combo_option_is_stored_as_a_choice() {
     );
     assert!(out.changed && editor.state.popup.is_none());
 }
+
+#[test]
+fn alt_g_ungroups_the_selection_and_undo_regroups_it() {
+    let mut rig = rig();
+    let [a, b, c] = rig.nodes;
+    nodez::group::register_pads(&mut rig.library);
+    rig.graph
+        .connect(&rig.library, (a, "out"), (c, "in"))
+        .unwrap();
+    let chosen = HashSet::from([c]);
+    let group = nodez::group::make_group(
+        &mut rig.graph,
+        &mut rig.library,
+        &chosen,
+        "sunk",
+        "Sunk",
+        "Group",
+    )
+    .unwrap();
+    rig.editor.state.selection = HashSet::from([group, b]);
+    let before = rig.graph.node_count();
+
+    // Only the group is opened: the plain node in the selection is left be.
+    let response = rig.key(Key::Character('g'), Modifiers::new(false, false, true, false));
+    assert!(response.changed);
+    assert!(!rig.graph.contains_node(group));
+    assert!(rig.graph.contains_node(b));
+    assert_eq!(rig.graph.node_count(), before, "the group node became the sink");
+    let sink = rig.graph.nodes().find(|n| n.title == "Sink").unwrap().id;
+    assert_eq!(rig.editor.state.selection, HashSet::from([sink]));
+    assert!(rig.graph.is_input_linked(sink, "in"), "the wire through the group came back");
+
+    rig.key(Key::Character('z'), Modifiers::CONTROL);
+    assert!(rig.graph.contains_node(group));
+}

@@ -275,6 +275,9 @@ impl NodeEditor {
                     node: geom.id,
                     at,
                     align_open: false,
+                    group: graph
+                        .node(geom.id)
+                        .is_some_and(|n| library.is_group(n.template)),
                 })
             }
             None => {
@@ -765,6 +768,11 @@ impl NodeEditor {
                 }
             }
             _ if shortcut => {}
+            (Some('g'), _) if modifiers.alt() => {
+                let mut chosen: Vec<NodeId> = self.state.selection.iter().copied().collect();
+                chosen.sort_unstable();
+                self.ungroup(&chosen, library, graph, out);
+            }
             (Some('a'), _) if modifiers.shift() => {
                 let at = self
                     .state
