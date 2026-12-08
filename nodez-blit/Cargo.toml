@@ -26,12 +26,12 @@ desktop = [
 
 [dependencies]
 nodez = { path = "../nodez", version = "0.9.0", default-features = false, features = ["serde"] }
-blit = { package = "blit-ui", git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
-blit-gui = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
-blit-widget = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
-blit-gui-widget = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b" }
-blit-desktop = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b", features = ["cpu"], optional = true }
-blit-text-parley = { git = "https://github.com/nicoburniske/blit", rev = "ac403cfde73fbcfedb279151d74ebdbdcedb7b9b", optional = true }
+blit = { package = "blit-ui", git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
+blit-gui = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
+blit-widget = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
+blit-gui-widget = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
+blit-desktop = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb", features = ["cpu"], optional = true }
+blit-text-parley = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb", optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # The fonts egui ships with, so text looks as it does in the egui editor.

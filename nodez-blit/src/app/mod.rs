@@ -89,13 +89,11 @@ struct Status {
 }
 
 /// What would throw away unsaved changes.
-///
-/// blit closes its window without asking, so unlike the egui app there is
-/// no third case for closing.
 #[derive(Clone, Copy, Debug)]
 enum Discard {
     New,
     Load,
+    Close,
 }
 
 /// A group opened for editing: which template it is, and the graph it was
@@ -129,6 +127,8 @@ pub struct EditorApp<N: NodeData = DynNode> {
     groups_dir: Option<String>,
     modified: bool,
     confirm: Option<Discard>,
+    /// The window may close: its changes were saved or let go.
+    may_close: bool,
     layout: Option<Box<dyn Any>>,
     laying_out: bool,
     toolbar: Option<Box<dyn Any>>,
@@ -175,6 +175,7 @@ impl<N: NodeData> EditorApp<N> {
             groups_dir: None,
             modified: false,
             confirm: None,
+            may_close: false,
             layout: None,
             laying_out: false,
             toolbar: None,
@@ -421,7 +422,20 @@ impl<N: NodeData> EditorApp<N> {
         self.regenerate();
         let title = self.title.clone();
         // The size the egui app opens at.
-        crate::desktop::run_sized(&title, (1480, 920), move |ui| self.ui(ui))
+        crate::desktop::run_sized(&title, (1480, 920), move |mut ui| {
+            self.closing(&mut ui.context_mut().quit);
+            self.ui(ui);
+        })
+    }
+
+    /// Hold a request to close the window while there are unsaved changes,
+    /// and ask about them instead; let it go once they are saved or let go.
+    fn closing(&mut self, quit: &mut bool) {
+        if *quit && self.modified && !self.may_close {
+            *quit = false;
+            self.confirm = Some(Discard::Close);
+        }
+        *quit |= self.may_close;
     }
 }
 
@@ -733,10 +747,13 @@ impl<N: NodeData> EditorApp<N> {
 
     fn go_ahead(&mut self, what: Discard) {
         // A new or loaded graph replaces the document, not the group open in it.
-        self.leave_all_groups();
+        if !matches!(what, Discard::Close) {
+            self.leave_all_groups();
+        }
         match what {
             Discard::New => self.new_graph(),
             Discard::Load => self.load(),
+            Discard::Close => self.may_close = true,
         }
     }
 

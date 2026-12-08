@@ -144,7 +144,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 [[package]]
 name = "blit-cpu"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-gui",
  "blit-ui",
@@ -157,7 +157,7 @@ dependencies = [
 [[package]]
 name = "blit-desktop"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-cpu",
  "blit-executor",
@@ -175,7 +175,7 @@ dependencies = [
 [[package]]
 name = "blit-executor"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-util",
 ]
@@ -183,7 +183,7 @@ dependencies = [
 [[package]]
 name = "blit-gui"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-ui",
  "hashbrown",
@@ -193,7 +193,7 @@ dependencies = [
 [[package]]
 name = "blit-gui-widget"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-gui",
  "blit-ui",
@@ -203,12 +203,12 @@ dependencies = [
 [[package]]
 name = "blit-profile"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 
 [[package]]
 name = "blit-text-parley"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-gui",
  "blit-ui",
@@ -220,12 +220,12 @@ dependencies = [
 [[package]]
 name = "blit-ui"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 
 [[package]]
 name = "blit-util"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "hashbrown",
 ]
@@ -233,7 +233,7 @@ dependencies = [
 [[package]]
 name = "blit-widget"
 version = "0.1.0"
-source = "git+https://github.com/nicoburniske/blit?rev=ac403cfde73fbcfedb279151d74ebdbdcedb7b9b#ac403cfde73fbcfedb279151d74ebdbdcedb7b9b"
+source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
 dependencies = [
  "blit-ui",
  "libm",

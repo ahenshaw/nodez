@@ -1,10 +1,9 @@
 //! A native window to show the editor in.
 
-use std::cell::RefCell;
 use std::sync::Arc;
 
 use blit_desktop::winit::dpi::LogicalSize;
-use blit_desktop::{Application, Config, EventLoopProxy, TaskScope, WindowAttributes, cpu};
+use blit_desktop::{Application, Config, WindowAttributes, cpu};
 use blit_gui::text::FontId;
 use blit_text_parley::parley::FontFamilyName;
 use blit_text_parley::parley::fontique::Blob;
@@ -19,26 +18,12 @@ pub type Ui<'a> = blit::Ui<'a, Context>;
 
 type Build = Box<dyn FnMut(Ui<'_>)>;
 
-thread_local! {
-    // blit constructs the application itself, from nothing but the window's
-    // context, so the closure waits here for it.
-    static PENDING: RefCell<Option<Build>> = const { RefCell::new(None) };
-}
-
 struct App(Build);
 
 impl Application for App {
     type Input = ();
     type Graphics = cpu::Backend;
     type Context = Context;
-
-    fn new(_: EventLoopProxy<()>, _: TaskScope<Self>, _: &mut Context) -> Self {
-        Self(
-            PENDING
-                .with(|pending| pending.borrow_mut().take())
-                .expect("set by run"),
-        )
-    }
 
     fn input(&mut self, _: ()) {}
 
@@ -49,6 +34,10 @@ impl Application for App {
 
 /// Open a window titled `title` and call `build` to fill it, each frame,
 /// until the window is closed.
+///
+/// Closing the window sets `quit` on the context before the next build.
+/// Clear it there, through [`blit::Ui::context_mut`], to keep the window
+/// open, say to ask about unsaved changes first; set it to close.
 ///
 /// Text is set in the fonts egui ships with, so a graph reads the same as in
 /// the egui editor. Rendering is on the CPU, and the window opens on X11 as
@@ -72,15 +61,16 @@ pub fn run(title: &str, build: impl FnMut(Ui<'_>) + 'static) -> Result<(), RunEr
 
 /// [`run`], in a window of `size` logical pixels.
 pub(crate) fn run_sized(title: &str, size: (u32, u32), build: impl FnMut(Ui<'_>) + 'static) -> Result<(), RunError> {
-    PENDING.with(|pending| *pending.borrow_mut() = Some(Box::new(build)));
     let window = WindowAttributes::default()
         .with_title(title)
         .with_inner_size(LogicalSize::new(size.0, size.1));
     let graphics = cpu::Backend::new(text(), cpu::Config::default());
-    blit_desktop::run::<App>(Config {
+    let config = Config {
         window,
         context: Context::new(graphics),
-    })
+    };
+    let build: Build = Box::new(build);
+    blit_desktop::run(config, move |_, _, _| App(build))
 }
 
 /// Text layout with egui's fonts registered: a proportional face, with a

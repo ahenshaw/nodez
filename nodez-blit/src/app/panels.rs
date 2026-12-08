@@ -507,6 +507,7 @@ impl<N: NodeData> EditorApp<N> {
         let doing = match what {
             Discard::New => "Starting a new graph".to_owned(),
             Discard::Load => format!("Loading {}", self.path),
+            Discard::Close => "Closing the window".to_owned(),
         };
         let mut veil = root
             .place(
@@ -549,6 +550,10 @@ impl<N: NodeData> EditorApp<N> {
         }
         if let Some(save_first) = answer {
             self.answer(save_first);
+        }
+        if self.may_close {
+            // The window closes on the next build.
+            buttons.request_frame();
         }
     }
 }

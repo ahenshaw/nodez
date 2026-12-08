@@ -8,6 +8,13 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- `nodez-blit` follows blit to 9bf8ea9. Closing the blit `EditorApp` window
+  with unsaved changes now asks first, as the egui app does. In
+  `nodez_blit::run`, a close request sets `quit` on the context before the
+  build, which can clear it to keep the window open.
+
 ## [0.9.0] — 2026-12-07
 
 The editor can be drawn by something other than egui, and now is: by blit,

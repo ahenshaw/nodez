@@ -789,8 +789,6 @@ nodez_blit::run("my graph", move |ui| {
 
 ### What is different
 
-- Closing the window does not ask about unsaved changes. blit's desktop runner
-  quits as soon as the window is asked to close; New and Load still ask.
 - Copy does nothing on X11, where blit has no clipboard. It works on Wayland
   and macOS.
 - The window opens on X11, Wayland and macOS. There is no browser build.
