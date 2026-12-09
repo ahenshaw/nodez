@@ -99,8 +99,9 @@ fn main() -> Result<(), nodez_blit::RunError> {
         .run()
 }
 
-/// Fold the graph and show whatever the Collect node came to.
+/// Open any groups, fold the graph and show whatever the Collect node came to.
 fn run(graph: &Graph, library: &NodeLibrary, rules: &Rules<Urls>) -> String {
+    let graph = &graph.flatten(library); // open any groups made in the editor
     let Some(target) = graph
         .nodes_of_template(library.id("collect").unwrap())
         .next()

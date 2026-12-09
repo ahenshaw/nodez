@@ -18,6 +18,10 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- The quickstart examples, and the README's copy of them, flatten the graph
+  before evaluating it, so their preview keeps working while a group made in
+  the editor is in it. It used to fail with "no rule registered for
+  `group_1`".
 - `nodez-blit` follows blit to 9bf8ea9. Closing the blit `EditorApp` window
   with unsaved changes now asks first, as the egui app does. In
   `nodez_blit::run`, a close request sets `quit` on the context before the

@@ -83,6 +83,7 @@ fn main() -> eframe::Result {
 }
 
 fn run(graph: &Graph, library: &NodeLibrary, rules: &Rules<Urls>) -> String {
+    let graph = &graph.flatten(library); // open any groups made in the editor
     let Some(target) = graph.nodes_of_template(library.id("collect").unwrap()).next()
     else { return "add a Collect node".to_owned() };
     match graph.evaluate::<Payload, NodeError>(library, target.id, |ctx| rules.run(&ctx)) {
