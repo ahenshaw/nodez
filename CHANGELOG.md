@@ -26,6 +26,10 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   with unsaved changes now asks first, as the egui app does. In
   `nodez_blit::run`, a close request sets `quit` on the context before the
   build, which can clear it to keep the window open.
+- The blit `EditorApp`'s toolbar, panels and dialog are built from
+  [blit-kit](https://github.com/ahenshaw/blit-kit) widgets in place of its
+  own. The toolbar's scroll mode is now a dropdown, as in the egui app,
+  rather than a button that steps through the three modes.
 
 ## [0.9.0] — 2026-12-07
 

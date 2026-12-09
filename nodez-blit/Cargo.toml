@@ -30,6 +30,7 @@ blit = { package = "blit-ui", git = "https://github.com/nicoburniske/blit", rev 
 blit-gui = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
 blit-widget = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
 blit-gui-widget = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb" }
+blit-kit = { git = "https://github.com/ahenshaw/blit-kit", rev = "fc5e3ba9c3fdb3ccea3624282f55fcdfcff1a1cc" }
 blit-desktop = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb", features = ["cpu"], optional = true }
 blit-text-parley = { git = "https://github.com/nicoburniske/blit", rev = "9bf8ea90616853420733252c499ee31be42e14fb", optional = true }
 serde = { workspace = true }

@@ -201,6 +201,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "blit-kit"
+version = "0.1.0"
+source = "git+https://github.com/ahenshaw/blit-kit?rev=fc5e3ba9c3fdb3ccea3624282f55fcdfcff1a1cc#fc5e3ba9c3fdb3ccea3624282f55fcdfcff1a1cc"
+dependencies = [
+ "blit-gui",
+ "blit-gui-widget",
+ "blit-ui",
+ "blit-widget",
+]
+
+[[package]]
 name = "blit-profile"
 version = "0.1.0"
 source = "git+https://github.com/nicoburniske/blit?rev=9bf8ea90616853420733252c499ee31be42e14fb#9bf8ea90616853420733252c499ee31be42e14fb"
@@ -1585,6 +1596,7 @@ dependencies = [
  "blit-desktop",
  "blit-gui",
  "blit-gui-widget",
+ "blit-kit",
  "blit-text-parley",
  "blit-ui",
  "blit-widget",

@@ -2,21 +2,21 @@
 //! default arrangement of them.
 
 use blit::{Id, Sides, Ui};
+use blit_gui::color::Color;
 use blit_gui::rectangle::Rectangle;
 use blit_gui::style::{Border, BorderRadius};
-use blit_gui::text::{Text, TextOptions, TextWrap};
+use blit_gui::text::{Text, TextOptions, TextStyle, TextWrap};
 use blit_gui_widget::interact;
 use blit_gui_widget::layout::absolute::{self, Sizing as Place};
 use blit_gui_widget::layout::{Align, Justify, flex};
-use blit_gui_widget::scroll::{Scroll, ScrollState};
-use blit_gui_widget::text_input::TextInput;
+use blit_kit::{
+    Button, Checkbox, Dropdown, Flex, Label, Link, ScrollPanel, Separator, TextField, TextSize,
+    Theme, space, spring,
+};
 use nodez::ecolor::Color32;
 use nodez::{NodeData, NodeId, ScrollMode};
 
-use super::widgets::{
-    Flex, HEADING, SMALL, TEXT, Theme, button, checkbox, fill, label, link, paragraph, separator,
-    space, spring, style,
-};
+use super::theme::{self, palette_entry, readable};
 use super::{Discard, EditorApp};
 use crate::paint::{Canvas, color};
 
@@ -28,11 +28,11 @@ impl<N: NodeData> EditorApp<N> {
     /// bottom, palette and inspector on the left, the preview on the right
     /// if there is one, and the canvas in what is left.
     pub fn default_layout<C: Canvas + 'static>(&mut self, ui: Ui<'_, C>) {
-        let theme = Theme::of(&self.editor.style);
+        let theme = theme::of(&self.editor.style);
         let mut root = ui.layout(flex::column().align(Align::Stretch));
-        root.insert(fill(theme.panel));
+        root.insert(Rectangle::new().background(theme.surface));
         self.show_toolbar(root.child().item(flex::item()));
-        separator(&mut root, &theme, false);
+        root.child().build(Separator::new(&theme));
         {
             let mut middle = root
                 .child()
@@ -44,27 +44,25 @@ impl<N: NodeData> EditorApp<N> {
                     .item(flex::item().width(SIDEBAR))
                     .layout(flex::column().gap(4.0).align(Align::Stretch))
                     .pad(Sides::xy(8.0, 6.0));
-                label(&mut side, "Nodes", HEADING, theme.text);
-                paragraph(
-                    &mut side,
-                    "Click to add, or press Shift+A in the canvas.",
-                    SMALL,
-                    theme.weak,
+                side.child().build(Label::heading(&theme, "Nodes"));
+                side.child().build(
+                    Label::caption(&theme, "Click to add, or press Shift+A in the canvas.")
+                        .wrap(true),
                 );
                 self.show_palette(side.child().item(flex::item().grow()));
                 if self.inspector_open {
-                    separator(&mut side, &theme, false);
+                    side.child().build(Separator::new(&theme));
                     self.show_inspector(side.child().item(flex::item().grow()));
                 }
             }
-            separator(&mut middle, &theme, true);
+            middle.child().build(Separator::new(&theme).vertical(true));
             self.show_canvas(middle.child().item(flex::item().grow()));
             if self.preview.is_some() {
-                separator(&mut middle, &theme, true);
+                middle.child().build(Separator::new(&theme).vertical(true));
                 self.show_preview(middle.child().item(flex::item().width(PREVIEW)));
             }
         }
-        separator(&mut root, &theme, false);
+        root.child().build(Separator::new(&theme));
         self.show_status(root.child().item(flex::item()));
         self.show_confirm(&mut root, &theme);
     }
@@ -93,69 +91,85 @@ impl<N: NodeData> EditorApp<N> {
     /// The toolbar, in a row. Anything added with [`EditorApp::toolbar`]
     /// comes last.
     pub fn show_toolbar<C: Canvas + 'static>(&mut self, ui: Ui<'_, C>) {
-        let theme = Theme::of(&self.editor.style);
+        let theme = theme::of(&self.editor.style);
         let mut row = ui
             .layout(flex::row().gap(6.0).align(Align::Center))
             .pad(Sides::xy(8.0, 5.0));
-        if button(&mut row, &theme, "New", true) {
+        if row.child().build(Button::new(&theme, "New")).clicked {
             self.unless_unsaved(Discard::New);
         }
-        separator(&mut row, &theme, true);
-        if button(&mut row, &theme, "Undo", self.editor.state.can_undo()) {
+        row.child().build(Separator::new(&theme).vertical(true));
+        if row
+            .child()
+            .build(Button::new(&theme, "Undo").enabled(self.editor.state.can_undo()))
+            .clicked
+        {
             self.undo();
         }
-        if button(&mut row, &theme, "Redo", self.editor.state.can_redo()) {
+        if row
+            .child()
+            .build(Button::new(&theme, "Redo").enabled(self.editor.state.can_redo()))
+            .clicked
+        {
             self.redo();
         }
-        separator(&mut row, &theme, true);
+        row.child().build(Separator::new(&theme).vertical(true));
 
         if self.persistence.is_some() {
-            if button(&mut row, &theme, "Load", true) {
+            if row.child().build(Button::new(&theme, "Load")).clicked {
                 self.unless_unsaved(Discard::Load);
             }
-            if button(&mut row, &theme, "Save", true) {
+            if row.child().build(Button::new(&theme, "Save")).clicked {
                 self.save();
             }
             self.path_field(&mut row, &theme);
-            separator(&mut row, &theme, true);
+            row.child().build(Separator::new(&theme).vertical(true));
         }
 
-        if button(&mut row, &theme, "Auto layout", true) {
+        if row
+            .child()
+            .build(Button::new(&theme, "Auto layout"))
+            .clicked
+        {
             self.auto_layout();
         }
-        if button(&mut row, &theme, "Frame all", true) {
+        if row.child().build(Button::new(&theme, "Frame all")).clicked {
             self.frame_next = true;
         }
-        checkbox(&mut row, &theme, "Grid", &mut self.editor.style.show_grid);
-        if checkbox(&mut row, &theme, "Route", &mut self.route_wires) {
+        row.child().build(Checkbox::new(
+            &theme,
+            &mut self.editor.style.show_grid,
+            "Grid",
+        ));
+        if row
+            .child()
+            .build(Checkbox::new(&theme, &mut self.route_wires, "Route"))
+        {
             self.apply_routing();
         }
         // Only the default layout has an inspector to hide.
         if self.layout.is_none() && !self.laying_out {
-            checkbox(&mut row, &theme, "Inspector", &mut self.inspector_open);
+            row.child()
+                .build(Checkbox::new(&theme, &mut self.inspector_open, "Inspector"));
         }
-        checkbox(
-            &mut row,
+        row.child().build(Checkbox::new(
             &theme,
-            "Unfilled",
             &mut self.editor.style.show_missing_inputs,
-        );
-        let scroll = match self.editor.scroll_mode {
-            ScrollMode::Auto => "Scroll: auto",
-            ScrollMode::Pan => "Scroll: pan",
-            ScrollMode::Zoom => "Scroll: zoom",
-        };
-        if button(&mut row, &theme, scroll, true) {
-            // Round the three, as a click on egui's dropdown would pick.
-            self.editor.scroll_mode = match self.editor.scroll_mode {
-                ScrollMode::Auto => ScrollMode::Pan,
-                ScrollMode::Pan => ScrollMode::Zoom,
-                ScrollMode::Zoom => ScrollMode::Auto,
-            };
+            "Unfilled",
+        ));
+        const MODES: [ScrollMode; 3] = [ScrollMode::Auto, ScrollMode::Pan, ScrollMode::Zoom];
+        let mut mode = MODES
+            .iter()
+            .position(|m| *m == self.editor.scroll_mode)
+            .unwrap_or(0);
+        let options = ["Scroll: auto", "Scroll: pan", "Scroll: zoom"];
+        let menu = Dropdown::new(&theme, &mut self.scroll_menu, &options, &mut mode).width(130.0);
+        if row.child().build(menu) {
+            self.editor.scroll_mode = MODES[mode];
         }
         self.breadcrumbs(&mut row, &theme);
         if self.toolbar.is_some() {
-            separator(&mut row, &theme, true);
+            row.child().build(Separator::new(&theme).vertical(true));
             let ui = row.child().item(flex::item());
             self.hook(|app| &mut app.toolbar, ui);
         }
@@ -163,28 +177,10 @@ impl<N: NodeData> EditorApp<N> {
 
     /// The file Load and Save use, typed in place.
     fn path_field<C: Canvas>(&mut self, row: &mut Flex<'_, C>, theme: &Theme) {
-        let mut field = row
-            .child()
-            .item(flex::item().width(240.0).height(26.0))
-            .layout(flex::row().align(Align::Stretch))
-            .pad(Sides::xy(6.0, 0.0));
-        field.insert(
-            Rectangle::new()
-                .background(color(theme.field))
-                .border(Border::solid(1.0, color(theme.border)))
-                .radius(BorderRadius::all(3.0)),
-        );
-        let response = field.child().item(flex::item().grow()).build(
-            TextInput::new(&mut self.path_input)
-                .style(style(TEXT, theme.text))
-                .placeholder("graph.json")
-                .placeholder_color(color(theme.weak))
-                .cursor_background(color(theme.text))
-                .selection_background(color(Color32::from_rgba_unmultiplied(
-                    0x47, 0x72, 0xB3, 160,
-                ))),
-        );
-        if response.changed {
+        let field = TextField::new(theme, &mut self.path_input)
+            .placeholder("graph.json")
+            .width(240.0);
+        if row.child().build(field).changed {
             self.path = self.path_input.value().trim().to_owned();
         }
     }
@@ -195,9 +191,9 @@ impl<N: NodeData> EditorApp<N> {
         if self.inside.is_empty() {
             return;
         }
-        separator(row, theme, true);
+        row.child().build(Separator::new(theme).vertical(true));
         let mut back_to = None;
-        if link(row, theme, &self.path) {
+        if row.child().build(Link::new(theme, &self.path)) {
             back_to = Some(0);
         }
         let names: Vec<String> = self
@@ -206,10 +202,10 @@ impl<N: NodeData> EditorApp<N> {
             .map(|open| self.library.expect(open.template).label.clone())
             .collect();
         for (depth, name) in names.iter().enumerate() {
-            label(row, "\u{203A}", TEXT, theme.weak);
+            row.child().build(Label::new(theme, "\u{203A}").weak(true));
             if depth + 1 == names.len() {
-                label(row, name, TEXT, theme.text);
-            } else if link(row, theme, name) {
+                row.child().build(Label::new(theme, name));
+            } else if row.child().build(Link::new(theme, name)) {
                 back_to = Some(depth + 1);
             }
         }
@@ -222,43 +218,41 @@ impl<N: NodeData> EditorApp<N> {
 
     /// The last message, a reminder of the keys, and the zoom.
     pub fn show_status<C: Canvas>(&mut self, ui: Ui<'_, C>) {
-        let theme = Theme::of(&self.editor.style);
+        let theme = theme::of(&self.editor.style);
         let mut row = ui
             .layout(flex::row().gap(8.0).align(Align::Center))
             .pad(Sides::xy(8.0, 4.0));
         let message = if self.status.error {
             theme.error
         } else {
-            theme.weak
+            theme.text_weak
         };
         {
             let mut left = row
                 .child()
                 .item(flex::item().grow())
                 .layout(flex::row().align(Align::Center));
-            label(&mut left, &self.status.message, SMALL, message);
+            left.child().build(
+                Label::new(&theme, &self.status.message)
+                    .size(TextSize::Small)
+                    .color(message),
+            );
         }
-        label(
-            &mut row,
+        row.child().build(Label::caption(
+            &theme,
             "LMB select / box  \u{2022}  MMB or 2-finger pan  \u{2022}  wheel / ctrl+scroll zoom  \
              \u{2022}  Shift+A add  \u{2022}  G grab  \u{2022}  X delete  \u{2022}  H collapse  \
              \u{2022}  M mute  \u{2022}  Ctrl+drag cut  \u{2022}  Ctrl+G group  \u{2022}  Alt+G ungroup  \u{2022}  double-click to open",
-            SMALL,
-            theme.weak,
-        );
-        separator(&mut row, &theme, true);
-        label(
-            &mut row,
-            &format!("{:.0}%", self.editor.state.zoom * 100.0),
-            SMALL,
-            theme.weak,
-        );
+        ));
+        row.child().build(Separator::new(&theme).vertical(true));
+        let zoom = format!("{:.0}%", self.editor.state.zoom * 100.0);
+        row.child().build(Label::caption(&theme, &zoom));
     }
 
     /// What the preview callback generated, with Copy and Write buttons.
     /// Shows nothing useful without [`EditorApp::preview`].
     pub fn show_preview<C: Canvas>(&mut self, ui: Ui<'_, C>) {
-        let theme = Theme::of(&self.editor.style);
+        let theme = theme::of(&self.editor.style);
         let mut column = ui
             .layout(flex::column().gap(6.0).align(Align::Stretch))
             .pad(Sides::xy(8.0, 6.0));
@@ -266,12 +260,14 @@ impl<N: NodeData> EditorApp<N> {
             let mut head = column
                 .child()
                 .layout(flex::row().gap(6.0).align(Align::Center));
-            label(&mut head, "Generated", HEADING, theme.text);
+            head.child().build(Label::heading(&theme, "Generated"));
             spring(&mut head);
-            if self.persistence.is_some() && button(&mut head, &theme, "Write", true) {
+            if self.persistence.is_some()
+                && head.child().build(Button::new(&theme, "Write")).clicked
+            {
                 self.write_preview();
             }
-            if button(&mut head, &theme, "Copy", true) {
+            if head.child().build(Button::new(&theme, "Copy")).clicked {
                 head.context_mut().copy(&self.generated.text);
                 // blit's desktop runner has no clipboard on X11.
                 if cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_none() {
@@ -284,31 +280,24 @@ impl<N: NodeData> EditorApp<N> {
             }
         }
         for problem in &self.generated.problems {
-            paragraph(
-                &mut column,
-                &format!("\u{26A0} {problem}"),
-                TEXT,
-                theme.warn,
-            );
+            let line = format!("\u{26A0} {problem}");
+            column
+                .child()
+                .build(Label::new(&theme, &line).color(theme.warning).wrap(true));
         }
         let mut state = std::mem::take(&mut self.preview_scroll);
         let text = &self.generated.text;
-        scrolled(
-            &mut state,
-            &theme,
-            column.child().item(flex::item().grow()),
-            |ui| {
-                let mut body = ui
-                    .layout(flex::column().align(Align::Stretch))
-                    .pad(Sides::xy(6.0, 6.0));
-                let code = style(13.0, theme.code).font(crate::MONOSPACE);
-                body.child().insert(
-                    Text::new(text.as_str())
-                        .style(code)
-                        .options(TextOptions::new().wrap(TextWrap::Word)),
-                );
-            },
-        );
+        ScrollPanel::new(&theme, &mut state).show(column.child().item(flex::item().grow()), |ui| {
+            let mut body = ui
+                .layout(flex::column().align(Align::Stretch))
+                .pad(Sides::xy(6.0, 6.0));
+            let code = style(13.0, theme::code(&theme)).font(crate::MONOSPACE);
+            body.child().insert(
+                Text::new(text.as_str())
+                    .style(code)
+                    .options(TextOptions::new().wrap(TextWrap::Word)),
+            );
+        });
         self.preview_scroll = state;
     }
 
@@ -316,18 +305,20 @@ impl<N: NodeData> EditorApp<N> {
     /// one adds that node in the first free space near the middle of the
     /// view; clicking a category folds it.
     pub fn show_palette<C: Canvas>(&mut self, ui: Ui<'_, C>) {
-        let theme = Theme::of(&self.editor.style);
+        let theme = theme::of(&self.editor.style);
         let mut chosen = None;
         let mut fold = None;
         let mut state = std::mem::take(&mut self.palette_scroll);
         let (library, folded) = (&self.library, &self.folded);
-        scrolled(&mut state, &theme, ui, |ui| {
+        ScrollPanel::new(&theme, &mut state).show(ui, |ui| {
             let mut column = ui
                 .layout(flex::column().gap(3.0).align(Align::Stretch))
                 .pad(Sides::new().right(12.0));
             for category in library.categories() {
-                let tint =
-                    theme.readable(library.category_color(category).unwrap_or(Color32::GRAY));
+                let tint = readable(
+                    &theme,
+                    library.category_color(category).unwrap_or(Color32::GRAY),
+                );
                 let open = !folded.contains(category);
                 let arrow = if open { "\u{25BE}" } else { "\u{25B8}" };
                 {
@@ -339,14 +330,14 @@ impl<N: NodeData> EditorApp<N> {
                     let mut row = header
                         .layout(flex::row().gap(6.0).align(Align::Center))
                         .pad(Sides::xy(2.0, 4.0));
-                    label(&mut row, arrow, TEXT, tint);
-                    label(&mut row, category, TEXT, tint);
+                    row.child().build(Label::new(&theme, arrow).color(tint));
+                    row.child().build(Label::new(&theme, category).color(tint));
                 }
                 if !open {
                     continue;
                 }
                 for (id, template) in library.in_category(category) {
-                    if button_left(&mut column, &theme, &template.label) {
+                    if palette_entry(&mut column, &theme, &template.label) {
                         chosen = Some(id);
                     }
                 }
@@ -365,27 +356,23 @@ impl<N: NodeData> EditorApp<N> {
 
     /// The traversal API, shown live for whichever node is active.
     pub fn show_inspector<C: Canvas>(&mut self, ui: Ui<'_, C>) {
-        let theme = Theme::of(&self.editor.style);
+        let theme = theme::of(&self.editor.style);
         let mut state = std::mem::take(&mut self.inspector_scroll);
         let mut toggle_order = false;
         let this = &*self;
-        scrolled(&mut state, &theme, ui, |ui| {
+        ScrollPanel::new(&theme, &mut state).show(ui, |ui| {
             let mut column = ui
                 .layout(flex::column().gap(3.0).align(Align::Stretch))
                 .pad(Sides::new().right(12.0));
-            label(&mut column, "Graph", HEADING, theme.text);
+            column.child().build(Label::heading(&theme, "Graph"));
             let graph = &this.graph;
-            paragraph(
-                &mut column,
-                &format!(
-                    "{} nodes, {} links, {} component(s)",
-                    graph.node_count(),
-                    graph.connection_count(),
-                    graph.components().len()
-                ),
-                TEXT,
-                theme.text,
+            let counts = format!(
+                "{} nodes, {} links, {} component(s)",
+                graph.node_count(),
+                graph.connection_count(),
+                graph.components().len()
             );
+            column.child().build(Label::new(&theme, &counts).wrap(true));
             let contributing = &this.generated.contributing;
             if !contributing.is_empty() {
                 let line = format!(
@@ -393,7 +380,9 @@ impl<N: NodeData> EditorApp<N> {
                     contributing.len(),
                     graph.node_count()
                 );
-                paragraph(&mut column, &line, SMALL, theme.weak);
+                column
+                    .child()
+                    .build(Label::caption(&theme, &line).wrap(true));
             }
             let missing = graph.missing_inputs(&this.library);
             if !missing.is_empty() {
@@ -404,7 +393,9 @@ impl<N: NodeData> EditorApp<N> {
                     missing.len(),
                     nodes.len()
                 );
-                paragraph(&mut column, &line, SMALL, this.editor.style.missing_input);
+                column
+                    .child()
+                    .build(caution(&theme, &line, this.editor.style.missing_input));
             }
             space(&mut column, 4.0);
             let Some(active) = this
@@ -413,19 +404,16 @@ impl<N: NodeData> EditorApp<N> {
                 .active
                 .filter(|id| graph.contains_node(*id))
             else {
-                label(
-                    &mut column,
-                    "Select a node to inspect it.",
-                    TEXT,
-                    theme.weak,
-                );
+                column
+                    .child()
+                    .build(Label::new(&theme, "Select a node to inspect it.").weak(true));
                 return;
             };
             let title = graph
                 .node(active)
                 .map(|n| n.title.clone())
                 .unwrap_or_default();
-            label(&mut column, &title, TEXT, theme.text);
+            column.child().build(Label::new(&theme, &title));
             // What is wrong with this node, in words.
             let unwired: Vec<String> = graph
                 .template_of(&this.library, active)
@@ -436,7 +424,9 @@ impl<N: NodeData> EditorApp<N> {
                 .collect();
             if !unwired.is_empty() {
                 let line = format!("Needs a wire into: {}", unwired.join(", "));
-                paragraph(&mut column, &line, SMALL, this.editor.style.missing_input);
+                column
+                    .child()
+                    .build(caution(&theme, &line, this.editor.style.missing_input));
             }
             let lists: [(&str, Vec<NodeId>); 4] = [
                 ("Depends on (direct)", graph.predecessors(active)),
@@ -446,20 +436,14 @@ impl<N: NodeData> EditorApp<N> {
             ];
             for (heading, ids) in lists {
                 space(&mut column, 2.0);
-                label(
-                    &mut column,
-                    &format!("{heading}: {}", ids.len()),
-                    SMALL,
-                    theme.weak,
-                );
+                let count = format!("{heading}: {}", ids.len());
+                column.child().build(Label::caption(&theme, &count));
                 for id in ids {
                     if let Some(node) = graph.node(id) {
-                        label(
-                            &mut column,
-                            &format!("  \u{2022} {}", node.title),
-                            SMALL,
-                            theme.text,
-                        );
+                        let line = format!("  \u{2022} {}", node.title);
+                        column
+                            .child()
+                            .build(Label::new(&theme, &line).size(TextSize::Small));
                     }
                 }
             }
@@ -469,7 +453,8 @@ impl<N: NodeData> EditorApp<N> {
             } else {
                 "\u{25B8}"
             };
-            if link(&mut column, &theme, &format!("{arrow} Evaluation order")) {
+            let order = format!("{arrow} Evaluation order");
+            if column.child().build(Link::new(&theme, &order)) {
                 toggle_order = true;
             }
             if this.order_open {
@@ -481,15 +466,19 @@ impl<N: NodeData> EditorApp<N> {
                                 continue;
                             };
                             let reaches = !dim || contributing.contains(id);
-                            let fill = if reaches { theme.text } else { theme.weak };
+                            let fill = if reaches { theme.text } else { theme.text_weak };
                             let line = format!("{:>2}. {}", i + 1, node.title);
                             column.child().insert(
                                 Text::new(line.as_str())
-                                    .style(style(SMALL, fill).font(crate::MONOSPACE)),
+                                    .style(style(theme.small_size, fill).font(crate::MONOSPACE)),
                             );
                         }
                     }
-                    Err(e) => paragraph(&mut column, &e.to_string(), SMALL, theme.error),
+                    Err(e) => {
+                        let line = e.to_string();
+                        let error = Label::new(&theme, &line).size(TextSize::Small);
+                        column.child().build(error.color(theme.error).wrap(true));
+                    }
                 }
             }
         });
@@ -518,7 +507,7 @@ impl<N: NodeData> EditorApp<N> {
             .layout(flex::column().align(Align::Center).justify(Justify::Center));
         // The veil takes the clicks meant for what is under it.
         veil.interact(interact::press());
-        veil.insert(fill(Color32::from_black_alpha(120)));
+        veil.insert(Rectangle::new().background(color(Color32::from_black_alpha(120))));
         let mut dialog = veil
             .child()
             .item(flex::item().width(360.0))
@@ -526,26 +515,33 @@ impl<N: NodeData> EditorApp<N> {
             .pad(Sides::all(14.0));
         dialog.insert(
             Rectangle::new()
-                .background(color(theme.panel))
-                .border(Border::solid(1.0, color(theme.border)))
+                .background(theme.surface)
+                .border(Border::solid(theme.border_width, theme.border))
                 .radius(BorderRadius::all(6.0)),
         );
-        label(&mut dialog, "Unsaved changes", HEADING, theme.text);
-        paragraph(
-            &mut dialog,
-            &format!("{doing} will lose the changes made since the graph was last saved."),
-            TEXT,
-            theme.text,
-        );
+        dialog
+            .child()
+            .build(Label::heading(theme, "Unsaved changes"));
+        let warning = format!("{doing} will lose the changes made since the graph was last saved.");
+        dialog.child().build(Label::new(theme, &warning).wrap(true));
         let mut answer = None;
         let mut buttons = dialog.child().layout(flex::row().gap(6.0));
-        if self.persistence.is_some() && button(&mut buttons, theme, "Save first", true) {
+        if self.persistence.is_some()
+            && buttons
+                .child()
+                .build(Button::new(theme, "Save first"))
+                .clicked
+        {
             answer = Some(true);
         }
-        if button(&mut buttons, theme, "Discard changes", true) {
+        if buttons
+            .child()
+            .build(Button::new(theme, "Discard changes"))
+            .clicked
+        {
             answer = Some(false);
         }
-        if button(&mut buttons, theme, "Cancel", true) {
+        if buttons.child().build(Button::new(theme, "Cancel")).clicked {
             self.confirm = None;
         }
         if let Some(save_first) = answer {
@@ -558,58 +554,14 @@ impl<N: NodeData> EditorApp<N> {
     }
 }
 
-/// A palette entry: a full-width button with its label on the left.
-fn button_left<C: Canvas>(parent: &mut Flex<'_, C>, theme: &Theme, text: &str) -> bool {
-    let mut ui = parent.child();
-    let press = ui.interact(interact::press());
-    let background = if press.active {
-        theme.pressed
-    } else if press.hovered {
-        theme.hover
-    } else {
-        theme.button
-    };
-    let mut body = ui
-        .layout(flex::row().align(Align::Center))
-        .pad(Sides::xy(10.0, 4.0));
-    body.insert(
-        Rectangle::new()
-            .background(color(background))
-            .border(Border::solid(1.0, color(theme.border)))
-            .radius(BorderRadius::all(3.0)),
-    );
-    label(&mut body, text, TEXT, theme.text);
-    press.clicked
+/// Small wrapped text in the color the editor marks unwired inputs with.
+fn caution<'a>(theme: &'a Theme, text: &'a str, fill: Color32) -> Label<'a> {
+    Label::new(theme, text)
+        .size(TextSize::Small)
+        .color(color(fill))
+        .wrap(true)
 }
 
-/// `content` in a vertical scroll area filling `ui`, with a thin scrollbar.
-fn scrolled<C: Canvas>(
-    state: &mut ScrollState,
-    theme: &Theme,
-    ui: Ui<'_, C>,
-    content: impl FnOnce(Ui<'_, C>),
-) {
-    let (track, thumb, active) = (theme.panel, theme.border, theme.weak);
-    Scroll::new(state)
-        .scroll_speed(1.5)
-        .minimum_thumb_extent(24.0)
-        .floating(true)
-        .begin(ui)
-        .content(content)
-        .scrollbar(
-            move |ui| {
-                ui.constrain(blit::Constraints {
-                    min: blit::Size::uniform(8.0),
-                    max: blit::Size::uniform(f32::INFINITY),
-                });
-                let _ = track;
-            },
-            move |ui, held| {
-                ui.layout(()).pad(2.0).child().insert(
-                    Rectangle::new()
-                        .background(color(if held { active } else { thumb }))
-                        .radius(BorderRadius::all(3.0)),
-                );
-            },
-        );
+fn style(size: f32, fill: Color) -> TextStyle<'static> {
+    TextStyle::new().size(size).color(fill)
 }

@@ -20,14 +20,13 @@
 
 mod files;
 mod panels;
-mod widgets;
+mod theme;
 
 use std::any::Any;
 use std::collections::HashSet;
 
 use blit::Ui;
-use blit_gui_widget::scroll::ScrollState;
-use blit_gui_widget::text_input::TextInputState;
+use blit_kit::{DropdownState, ScrollState, TextFieldState};
 use nodez::ui::{free_position, node_size};
 use nodez::{
     DynNode, EditorAction, EditorStyle, Graph, NodeData, NodeId, NodeLibrary, ScrollMode,
@@ -113,7 +112,7 @@ pub struct EditorApp<N: NodeData = DynNode> {
     pub editor: NodeEditor,
     title: String,
     path: String,
-    path_input: TextInputState,
+    path_input: TextFieldState,
     preview: Option<PreviewFn<N>>,
     persistence: Option<Persistence<N>>,
     generated: Preview,
@@ -136,6 +135,8 @@ pub struct EditorApp<N: NodeData = DynNode> {
     palette_scroll: ScrollState,
     inspector_scroll: ScrollState,
     preview_scroll: ScrollState,
+    /// The toolbar's scroll-mode dropdown.
+    scroll_menu: DropdownState,
     /// Palette categories folded away.
     folded: HashSet<String>,
     order_open: bool,
@@ -153,7 +154,7 @@ impl<N: NodeData> EditorApp<N> {
     /// An editor for graphs of any payload: `EditorApp::<MyNode>::with_library(..)`.
     pub fn with_library(library: NodeLibrary) -> Self {
         let path = "graph.json".to_owned();
-        let mut path_input = TextInputState::default();
+        let mut path_input = TextFieldState::default();
         path_input.set_value(&path);
         Self {
             library,
@@ -183,6 +184,7 @@ impl<N: NodeData> EditorApp<N> {
             palette_scroll: ScrollState::default(),
             inspector_scroll: ScrollState::default(),
             preview_scroll: ScrollState::default(),
+            scroll_menu: DropdownState::default(),
             folded: HashSet::new(),
             order_open: false,
         }
