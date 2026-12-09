@@ -301,11 +301,13 @@ impl NodeEditor {
         graph: &mut Graph<N>,
         out: &mut Frame,
     ) {
+        let mut groups = Vec::new();
         let mut came_out = Vec::new();
         for &id in ids {
             let inside = graph.ungroup(library, id);
             if !inside.is_empty() {
                 out.actions.push(EditorAction::NodesRemoved(vec![id]));
+                groups.push(id);
                 came_out.extend(inside);
             }
         }
@@ -315,7 +317,11 @@ impl NodeEditor {
         self.state.selection = came_out.iter().copied().collect();
         self.state.active = came_out.first().copied();
         out.actions
-            .extend(came_out.into_iter().map(EditorAction::NodeAdded));
+            .extend(came_out.iter().copied().map(EditorAction::NodeAdded));
+        out.actions.push(EditorAction::Ungrouped {
+            groups,
+            nodes: came_out,
+        });
         out.changed = true;
     }
 

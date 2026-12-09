@@ -1964,11 +1964,13 @@ impl NodeEditor {
                 true
             }
             Op::Ungroup(ids) => {
+                let mut groups = Vec::new();
                 let mut came_out = Vec::new();
                 for id in ids {
                     let inside = graph.ungroup(library, id);
                     if !inside.is_empty() {
                         actions.push(EditorAction::NodesRemoved(vec![id]));
+                        groups.push(id);
                         came_out.extend(inside);
                     }
                 }
@@ -1977,9 +1979,11 @@ impl NodeEditor {
                 }
                 self.state.selection = came_out.iter().copied().collect();
                 self.state.active = came_out.first().copied();
-                for id in came_out {
-                    actions.push(EditorAction::NodeAdded(id));
-                }
+                actions.extend(came_out.iter().copied().map(EditorAction::NodeAdded));
+                actions.push(EditorAction::Ungrouped {
+                    groups,
+                    nodes: came_out,
+                });
                 true
             }
             Op::ToggleCollapse(id) => {

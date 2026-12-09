@@ -617,6 +617,9 @@ impl<N: NodeData> EditorApp<N> {
                 EditorAction::GroupSelection(nodes) => self.group_selection(&nodes),
                 EditorAction::EnterGroup(id) => self.enter_group(id),
                 EditorAction::LeaveGroup => self.leave_group(),
+                EditorAction::Ungrouped { groups, nodes } => {
+                    self.status.info(ungrouped_message(groups.len(), nodes.len()))
+                }
                 EditorAction::NodeMenu { node, item } => self.run_node_menu(&item, node),
                 _ => {}
             }
@@ -1395,4 +1398,19 @@ fn shift(color: Color32, by: i32) -> Color32 {
 /// either theme.
 fn readable(tint: Color32, dark: bool) -> Color32 {
     shift(tint, if dark { 0x50 } else { -0x50 })
+}
+
+/// "Ungrouped 3 nodes.", or with more than one group, "Ungrouped 2 groups
+/// into 5 nodes."
+fn ungrouped_message(groups: usize, nodes: usize) -> String {
+    let count = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+    if groups == 1 {
+        format!("Ungrouped {}.", count(nodes, "node"))
+    } else {
+        format!(
+            "Ungrouped {} into {}.",
+            count(groups, "group"),
+            count(nodes, "node")
+        )
+    }
 }

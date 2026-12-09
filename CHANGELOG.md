@@ -8,6 +8,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Ungroup: `Graph::ungroup`, and `Alt+G` or "Ungroup" in the node menu in
+  both editors, put a group's nodes back where they were, wired as before.
+  The editors report it with the new `EditorAction::Ungrouped`, and both
+  `EditorApp`s show it in the status bar. A `match` on `EditorAction` with
+  no `_` arm needs the new variant.
+
 ### Changed
 
 - `nodez-blit` follows blit to 9bf8ea9. Closing the blit `EditorApp` window

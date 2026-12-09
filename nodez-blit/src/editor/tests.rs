@@ -581,6 +581,10 @@ fn alt_g_ungroups_the_selection_and_undo_regroups_it() {
     assert_eq!(rig.graph.node_count(), before, "the group node became the sink");
     let sink = rig.graph.nodes().find(|n| n.title == "Sink").unwrap().id;
     assert_eq!(rig.editor.state.selection, HashSet::from([sink]));
+    assert!(response.any(|r| matches!(
+        r,
+        EditorAction::Ungrouped { groups, nodes } if *groups == [group] && *nodes == [sink]
+    )));
     assert!(rig.graph.is_input_linked(sink, "in"), "the wire through the group came back");
 
     rig.key(Key::Character('z'), Modifiers::CONTROL);

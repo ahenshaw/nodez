@@ -25,6 +25,13 @@ pub enum EditorAction {
     /// `Ctrl+G`: make a group of the selection. The editor has no library to
     /// register one in, so it asks.
     GroupSelection(Vec<NodeId>),
+    /// `Alt+G` or the node menu put these groups' nodes back in the graph.
+    /// Sent after the [`NodesRemoved`](Self::NodesRemoved) and
+    /// [`NodeAdded`](Self::NodeAdded) that describe the change.
+    Ungrouped {
+        groups: Vec<NodeId>,
+        nodes: Vec<NodeId>,
+    },
     /// A node was double-clicked below its header: open what is inside it,
     /// if it is a group. Sent for every node, because the editor has no
     /// library to ask.
