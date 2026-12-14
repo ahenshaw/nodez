@@ -9,7 +9,8 @@
 
 A Blender-style node editor for [egui](https://github.com/emilk/egui), with a
 typed graph you can walk. The same editor and app also come drawn with
-[blit](#drawing-it-with-blit), for a program without egui.
+[blit](#drawing-it-with-blit) and with [vizia](#drawing-it-with-vizia), for a
+program without egui.
 
 Sockets are color-coded and typed: the editor refuses a drag between
 incompatible sockets, and so does the API, so a graph on disk is always
@@ -805,10 +806,124 @@ nodez_blit::run("my graph", move |ui| {
 Without its `egui` feature, `nodez` is everything that is not drawing: the
 graph and its traversal, layout and wire routing, groups, the undo history,
 and the geometry an editor draws from (node sizes, socket positions, wire
-shapes) in `nodez::ui`. Both front ends draw from that, which is why a graph
-looks the same in each, and why a graph saved by one opens in the other.
-nodez-blit adds only the drawing and the input handling. For a front end on
-some other toolkit, start from the same place.
+shapes) in `nodez::ui`. Every front end draws from that, which is why a graph
+looks the same in each, and why a graph saved by one opens in the others.
+nodez-blit and nodez-vizia add only the drawing and the input handling. For a
+front end on some other toolkit, start from the same place.
+
+## Drawing it with vizia
+
+[vizia](https://github.com/vizia/vizia) is a retained-mode UI toolkit for
+Rust: views are built once, and signals change what they show. It draws with
+Skia, styles its widgets with CSS, and puts them in the AccessKit tree for
+screen readers. [`nodez-vizia`](nodez-vizia) is nodez drawn with vizia 0.5:
+the canvas is one custom view, painted with Skia and fed vizia's mouse and
+keys, and the app around it (toolbar, palette, inspector, preview, status bar
+and dialogs) is made of vizia's own buttons, checkboxes, selects and labels.
+
+![The quickstart's app in a vizia window](https://raw.githubusercontent.com/ahenshaw/nodez/main/docs/vizia.png)
+
+```
+cargo run -p nodez-vizia --example vizia_quickstart
+cargo run -p nodez-vizia --example vizia_widgets
+```
+
+### Which to use
+
+vizia is the one of the three whose app is made of real, accessible, styleable
+widgets, with no hand-drawn controls, so it suits an app that wants those.
+It is the heaviest of the three, on the same quickstart app, release builds
+on Linux:
+
+| | egui | blit | vizia |
+|---|---|---|---|
+| binary, stripped | 11.4 MB | 9.3 MB | 35.0 MB |
+| resident memory, after some use | 154 MB | 29 MB | 182 MB |
+
+Most of that binary is Skia, which also compiles from C++ on the first build:
+a cold build needs clang and takes minutes. Like egui, vizia draws through
+OpenGL, so the memory figure above, taken without a GPU, includes a software
+renderer. [`docs/vizia-compared.md`](docs/vizia-compared.md) has the full
+comparison with blit and egui.
+
+nodez-vizia is a trial, and is not on crates.io.
+
+### Using it
+
+vizia is on crates.io, but nodez-vizia is not, so take it and `nodez` from
+this repository, leaving out `nodez`'s default `egui` feature:
+
+```toml
+[dependencies]
+nodez = { git = "https://github.com/ahenshaw/nodez", default-features = false, features = ["derive", "serde"] }
+nodez-vizia = { git = "https://github.com/ahenshaw/nodez" }
+```
+
+The [quickstart](#quickstart) runs under vizia with the same three edits as
+under blit: `EditorApp` and `Preview` come from `nodez_vizia`, `main` returns
+vizia's `ApplicationError`, and `pos2` comes from `nodez::emath`.
+
+```rust
+use nodez::emath::pos2;
+use nodez_vizia::{EditorApp, Preview};
+
+fn main() -> Result<(), nodez_vizia::vizia::prelude::ApplicationError> {
+    // ... the library and graph exactly as before ...
+    EditorApp::new(library)
+        .graph(graph)
+        .title("nodez quickstart")
+        .preview(move |graph, library| Preview::text(run(graph, library, &rules)))
+        .run()
+}
+```
+
+`EditorApp` has the same builder as the egui and blit apps, and the editor
+takes the same mouse and keys (see [Controls](#controls)). Typing into a field
+goes to a vizia text box laid over it, so selection, the clipboard and input
+methods are vizia's own.
+
+### Arranging it yourself
+
+`layout` replaces the default arrangement. Its closure gets the vizia
+`Context` and the app's `Pieces` (`canvas`, `toolbar`, `palette`,
+`inspector`, `preview`, `status`), each a vizia view to size and place like
+any other. vizia itself is re-exported as `nodez_vizia::vizia`:
+
+```rust
+use nodez_vizia::vizia::prelude::*;
+
+EditorApp::new(library)
+    .layout(|cx, pieces| {
+        HStack::new(cx, |cx| {
+            pieces.palette(cx).width(Pixels(240.0));
+            pieces.canvas(cx);
+        });
+    })
+    .run()
+```
+
+`toolbar` adds views to the end of the toolbar; a button there changes the
+app by emitting a `Command`. Or skip the app, and put the editor alone in a
+window, or anywhere in a vizia UI of your own:
+
+```rust
+use std::{cell::RefCell, rc::Rc};
+use nodez_vizia::{GraphEditor, NodeCanvas, vizia::prelude::*};
+
+let shared = Rc::new(RefCell::new(GraphEditor::new(library, graph)));
+nodez_vizia::run("my graph", move |cx| {
+    NodeCanvas::new(cx, shared.clone()).size(Stretch(1.0));
+})
+```
+
+### What is different
+
+- Copy does nothing on X11, where vizia, built for Wayland too, has no
+  clipboard; the app says so. It works on Wayland, macOS and Windows.
+- The window opens on Linux, macOS and Windows. There is no browser build.
+- The nodes inside the canvas are drawn, not views, so a screen reader sees
+  the panels around the canvas but not the graph in it, as in the other two.
+- In a debug build, vizia prints its view tree when `i` is pressed.
 
 ## The demo
 
@@ -896,6 +1011,7 @@ to.
 | [`nodez/`](nodez) | the library: graph, traversal, editor widget, `app` window |
 | [`nodez-derive/`](nodez-derive) | the derive macros |
 | [`nodez-blit/`](nodez-blit) | the editor drawn with blit |
+| [`nodez-vizia/`](nodez-vizia) | the editor drawn with vizia |
 | [`nodez-demo/`](nodez-demo) | the config-generator app |
 
 ## License
