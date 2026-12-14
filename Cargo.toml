@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["nodez", "nodez-blit", "nodez-demo", "nodez-derive"]
+members = ["nodez", "nodez-blit", "nodez-demo", "nodez-derive", "nodez-vizia"]
 default-members = ["nodez-demo"]
 
 [workspace.package]

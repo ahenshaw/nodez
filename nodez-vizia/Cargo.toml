@@ -1,0 +1,30 @@
+[package]
+name = "nodez-vizia"
+description = "The nodez node editor, drawn with the vizia GUI framework."
+keywords = ["vizia", "node", "graph", "editor", "gui"]
+categories = ["gui"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A trial of vizia as a front end, kept out of crates.io until it earns a
+# place there.
+publish = false
+
+[dependencies]
+nodez = { path = "../nodez", version = "0.9.0", default-features = false, features = ["serde"] }
+vizia = { version = "0.5", default-features = false, features = ["winit", "clipboard", "x11", "wayland", "accesskit"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The fonts egui ships with, so a graph reads as it does in the egui editor.
+epaint_default_fonts = "0.36"
+
+[dev-dependencies]
+nodez = { path = "../nodez", default-features = false, features = ["serde", "derive"] }
+
+[[example]]
+name = "vizia_quickstart"
+
+[[example]]
+name = "vizia_widgets"
