@@ -124,8 +124,21 @@ pub struct EditorApp<N: NodeData = DynNode> {
     route_wires: bool,
     /// Frame the graph once the editor's rect is known.
     frame_next: bool,
+    /// The rect the graph was last framed in, while the view is still the
+    /// framed one: if the canvas changes size before the user moves the
+    /// view, as it does while a window settles at its size, it is framed
+    /// again.
+    framed_in: Option<egui::Rect>,
+    /// Frame every graph that is opened, rather than show it where it was
+    /// last looked at.
+    fit_on_open: bool,
+    /// The window's size in points, and whether it starts maximized.
+    window: ([f32; 2], bool),
     /// Route a graph that arrived whole, before it is first drawn.
     route_next: bool,
+    /// Whether wires were drawn as stubs when last routed; switching stubs
+    /// changes which wires need routing.
+    routed_stubs: bool,
     preview_extension: String,
     /// The groups being edited, outermost first. Empty means the graph the
     /// app was given.
@@ -200,7 +213,11 @@ impl<N: NodeData> EditorApp<N> {
             inspector_open: true,
             route_wires: true,
             frame_next: true,
+            framed_in: None,
+            fit_on_open: false,
+            window: ([1480.0, 920.0], false),
             route_next: true,
+            routed_stubs: true,
             inside: Vec::new(),
             groups_dir: None,
             preview_extension: "out".to_owned(),
@@ -230,10 +247,25 @@ impl<N: NodeData> EditorApp<N> {
         self
     }
 
+    /// Frame every graph when it is opened, rather than showing it where it
+    /// was last looked at.
+    pub fn fit_on_open(mut self, fit: bool) -> Self {
+        self.fit_on_open = fit;
+        self.open_view();
+        self
+    }
+
+    /// The window's size in points when it opens, and whether it opens
+    /// maximized. The default is 1480 by 920.
+    pub fn window_size(mut self, size: [f32; 2], maximized: bool) -> Self {
+        self.window = (size, maximized);
+        self
+    }
+
     /// Look where the graph was last looked at, if it remembers, and frame
     /// all of it if not.
     fn open_view(&mut self) {
-        match self.graph.view() {
+        match self.graph.view().filter(|_| !self.fit_on_open) {
             Some(view) => {
                 self.editor.state.pan = view.pan;
                 self.editor.state.zoom = view.zoom;
@@ -451,7 +483,8 @@ impl<N: NodeData + 'static> EditorApp<N> {
         let title = self.title.clone();
         let options = eframe::NativeOptions {
             viewport: egui::ViewportBuilder::default()
-                .with_inner_size([1480.0, 920.0])
+                .with_inner_size(self.window.0)
+                .with_maximized(self.window.1)
                 .with_min_inner_size([900.0, 560.0])
                 .with_title(&title),
             ..Default::default()
@@ -585,14 +618,23 @@ impl<N: NodeData> EditorApp<N> {
         // A graph that arrives whole -- the one the app was built with, or one
         // just loaded -- has never been past the router. Route it before it is
         // drawn, rather than leaving it straight until the first edit.
-        if self.route_next {
+        if self.route_next || self.routed_stubs != self.editor.style.stub_wires {
             self.route_next = false;
             self.apply_routing();
         }
-        if self.frame_next {
+        let rect = ui.available_rect_before_wrap();
+        // Any touch on the view keeps it where the user put it.
+        let touched = ui.input(|i| {
+            i.pointer.any_pressed() || i.smooth_scroll_delta != egui::Vec2::ZERO || i.zoom_delta() != 1.0
+        }) && ui.rect_contains_pointer(rect);
+        if touched {
+            self.framed_in = None;
+        }
+        let resized = self.framed_in.is_some_and(|framed| framed != rect);
+        if self.frame_next || resized {
             self.frame_next = false;
-            let rect = ui.available_rect_before_wrap();
             self.editor.fit_to_graph(rect, &self.graph, &self.library);
+            self.framed_in = Some(rect);
         }
         let response = self.editor.show(ui, &self.library, &mut self.graph);
         if response.changed
@@ -668,6 +710,10 @@ impl<N: NodeData> EditorApp<N> {
             self.frame_next = true;
         }
         ui.checkbox(&mut self.editor.style.show_grid, "Grid");
+        ui.checkbox(&mut self.editor.style.show_legend, "Legend")
+            .on_hover_text("A key to the data types, in the corner of the canvas");
+        ui.checkbox(&mut self.editor.style.stub_wires, "Stubs")
+            .on_hover_text("Draw wires of shared values as short labelled stubs. Hover a node to see its wires whole.");
         if ui
             .checkbox(&mut self.route_wires, "Route")
             .on_hover_text("Steer wires around the nodes in their way")
@@ -1186,6 +1232,7 @@ impl<N: NodeData> EditorApp<N> {
 
     /// Route the wires, or straighten them, to match the Route box.
     fn apply_routing(&mut self) {
+        self.routed_stubs = self.editor.style.stub_wires;
         if !self.route_wires {
             self.graph.clear_routing();
             return;

@@ -4,7 +4,7 @@
 //! flight) and borrows the [`Graph`] and [`NodeLibrary`] for the duration of a
 //! frame, so the same graph can be shown in more than one editor.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use egui::{
     Align2, CornerRadius, FontId, Id, Key, Modifiers, PointerButton, Pos2, Rect, Response, Sense,
@@ -191,6 +191,13 @@ pub struct NodeEditor {
     /// Entries of your own for a node's right-click menu, shown below the
     /// built-in ones. Picking one reports [`EditorAction::NodeMenu`].
     pub node_menu: Vec<String>,
+    /// More to say about a socket when it is hovered, such as what a wired
+    /// input's value turns out to be. An input's note also shows over its
+    /// label while it is wired. Set it as the graph changes; the editor only
+    /// reads it.
+    pub notes: HashMap<SocketRef, String>,
+    /// The wires drawn as stubs this frame, which cannot be hovered or cut.
+    stubbed: HashSet<ConnectionId>,
     /// The rect the editor was last drawn in, used when framing the view.
     last_screen: Rect,
 }
@@ -203,6 +210,8 @@ impl Default for NodeEditor {
             id: None,
             scroll_mode: ScrollMode::default(),
             node_menu: Vec::new(),
+            notes: HashMap::new(),
+            stubbed: HashSet::new(),
             last_screen: Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0)),
         }
     }
@@ -347,6 +356,7 @@ impl NodeEditor {
             .collect();
 
         let pointer = ui.input(|i| i.pointer.hover_pos());
+        self.stubbed = self.stubbed_wires(graph, library, &geoms, pointer);
         let hovered_socket = pointer.and_then(|p| self.socket_at(&geoms, p, zoom));
         let hovered_wire = match (&pointer, &hovered_socket, &self.state.interaction) {
             (Some(p), None, Interaction::Idle) => self.wire_at(graph, &geoms, *p, &viewport),
@@ -379,7 +389,11 @@ impl NodeEditor {
         }
         ui.set_style(original_style);
 
+        self.paint_stubs(&painter, graph, library, &geoms, zoom);
         self.paint_overlays(&painter, graph, library, &geoms, &viewport, hovered_socket.as_ref());
+        if self.style.show_legend {
+            self.paint_legend(&painter, library, viewport.screen);
+        }
         self.handle_background(
             &background,
             &geoms,
@@ -532,7 +546,7 @@ impl NodeEditor {
         hovered_wire: Option<ConnectionId>,
     ) {
         let zoom = viewport.zoom;
-        for conn in graph.connections() {
+        for conn in graph.connections().filter(|c| !self.stubbed.contains(&c.id)) {
             let (Some(from), Some(to)) = (
                 find_socket(geoms, &conn.from, SocketKind::Output),
                 find_link_end(geoms, conn),
@@ -555,8 +569,132 @@ impl NodeEditor {
         }
     }
 
+    /// The wires to draw as stubs this frame: those the wiring makes stubs,
+    /// unless one of their nodes is under the pointer.
+    fn stubbed_wires<N: NodeData>(
+        &self,
+        graph: &Graph<N>,
+        library: &NodeLibrary,
+        geoms: &[geometry::NodeGeometry],
+        pointer: Option<Pos2>,
+    ) -> HashSet<ConnectionId> {
+        // The topmost node under the pointer; geoms are in draw order.
+        let hovered = pointer.and_then(|p| geoms.iter().rev().find(|g| g.rect.contains(p)).map(|g| g.id));
+        let mut stubs = super::arrange::stubbed(graph, library, &self.style);
+        stubs.retain(|id| {
+            graph
+                .connection(*id)
+                .is_some_and(|conn| hovered != Some(conn.from.node) && hovered != Some(conn.to.node))
+        });
+        stubs
+    }
+
+    /// The stubbed wires, over the nodes so a neighbor cannot hide a label.
+    fn paint_stubs<N: NodeData>(
+        &self,
+        painter: &egui::Painter,
+        graph: &Graph<N>,
+        library: &NodeLibrary,
+        geoms: &[geometry::NodeGeometry],
+        zoom: f32,
+    ) {
+        // A source feeding several stubs labels its socket once.
+        let mut labelled: HashSet<&SocketRef> = HashSet::new();
+        for conn in graph.connections().filter(|c| self.stubbed.contains(&c.id)) {
+            let (Some(from), Some(to)) = (
+                find_socket(geoms, &conn.from, SocketKind::Output),
+                find_link_end(geoms, conn),
+            ) else {
+                continue;
+            };
+            let label = self.notes.get(&conn.from).cloned().unwrap_or_else(|| {
+                graph.node(conn.from.node).map(|n| n.title.clone()).unwrap_or_default()
+            });
+            let color = library.types.color(from.ty);
+            if labelled.insert(&conn.from) {
+                self.paint_stub(painter, from.center, 1.0, &label, color, zoom);
+            }
+            self.paint_stub(painter, to.center, -1.0, &label, color, zoom);
+        }
+    }
+
+    /// One end of a stubbed wire: a short line out of the socket, `side` 1
+    /// to the right of an output and -1 to the left of an input, ending in
+    /// the label of what it carries.
+    fn paint_stub(&self, painter: &egui::Painter, socket: Pos2, side: f32, label: &str, color: egui::Color32, zoom: f32) {
+        let length = 14.0 * zoom;
+        let end = socket + vec2(side * length, 0.0);
+        painter.line_segment([socket, end], Stroke::new((self.style.wire_width * zoom).max(1.0), color));
+        let font = FontId::proportional((self.style.body_font_size * 0.9 * zoom).max(4.0));
+        let text = painter.layout_no_wrap(label.to_owned(), font, self.style.body_text);
+        let pad = vec2(4.0, 1.0) * zoom;
+        let size = text.size() + pad * 2.0;
+        let min = if side > 0.0 { end } else { end - vec2(size.x, 0.0) };
+        let pill = Rect::from_min_size(min - vec2(0.0, size.y / 2.0), size);
+        painter.rect(pill, 3.0 * zoom, self.style.node_fill, Stroke::new(1.0, color), egui::StrokeKind::Inside);
+        painter.galley(pill.min + pad, text, self.style.body_text);
+    }
+
     /// The dragged wire, the box-select rectangle and the link-cut line all sit
     /// above the nodes.
+    /// A key to the data types, in the canvas's lower-left corner: each one
+    /// the library's sockets use, drawn as its socket, with its name. It
+    /// keeps its size whatever the zoom.
+    fn paint_legend(&self, painter: &egui::Painter, library: &NodeLibrary, screen: Rect) {
+        let mut used: Vec<DataTypeId> = library
+            .iter()
+            .flat_map(|(_, t)| t.inputs.iter().chain(&t.outputs).map(|s| s.ty))
+            .collect();
+        used.sort_by_key(|id| id.index());
+        used.dedup();
+        if used.is_empty() {
+            return;
+        }
+        let font = FontId::proportional(self.style.body_font_size.max(11.0));
+        let line = font.size + 6.0;
+        let pad = 8.0;
+        let swatch = 18.0;
+        let widest = used
+            .iter()
+            .map(|&id| {
+                let name = library.types.get(id).map_or("", |t| t.display()).to_owned();
+                painter.layout_no_wrap(name, font.clone(), self.style.body_text).size().x
+            })
+            .fold(0.0, f32::max);
+        let size = vec2(pad * 2.0 + swatch + widest, pad * 2.0 + line * used.len() as f32);
+        let rect = Rect::from_min_size(pos2(screen.left() + 10.0, screen.bottom() - 10.0 - size.y), size);
+        painter.rect(
+            rect,
+            6.0,
+            self.style.node_fill,
+            Stroke::new(1.0, self.style.node_outline),
+            egui::StrokeKind::Inside,
+        );
+        for (i, &id) in used.iter().enumerate() {
+            let y = rect.top() + pad + line * (i as f32 + 0.5);
+            draw::paint_socket(
+                painter,
+                pos2(rect.left() + pad + swatch * 0.4, y),
+                draw::SocketLook {
+                    color: library.types.color(id),
+                    shape: library.types.shape(id),
+                    missing: false,
+                },
+                &self.style,
+                1.0,
+                SocketState::Normal,
+            );
+            let name = library.types.get(id).map_or("", |t| t.display());
+            painter.text(
+                pos2(rect.left() + pad + swatch, y),
+                Align2::LEFT_CENTER,
+                name,
+                font.clone(),
+                self.style.body_text,
+            );
+        }
+    }
+
     fn paint_overlays<N: NodeData>(
         &self,
         painter: &egui::Painter,
@@ -958,6 +1096,10 @@ impl NodeEditor {
                         spec.display(),
                         library.types.name(socket.ty)
                     );
+                    if let Some(note) = self.notes.get(&SocketRef::new(geom.id, spec.name.clone())) {
+                        text.push('\n');
+                        text.push_str(note);
+                    }
                     if !spec.description.is_empty() {
                         text.push('\n');
                         text.push_str(&spec.description);
@@ -968,6 +1110,12 @@ impl NodeEditor {
         }
 
         if geom.collapsed || zoom < self.style.detail_cutoff {
+            // The body is not drawn, so hovering the node says what is in it.
+            let on_socket = hovered_socket.is_some_and(|h| h.node == geom.id);
+            if response.hovered() && !on_socket && self.state.interaction.is_idle() {
+                let summary = self.summary(graph, template, geom.id, &title);
+                response.clone().on_hover_text(summary);
+            }
             return changed;
         }
 
@@ -1014,6 +1162,15 @@ impl NodeEditor {
                             label_font.clone(),
                             color,
                         );
+                        // A wired input has no value box; its note says what
+                        // the value is instead.
+                        if row.linked
+                            && let Some(note) =
+                                self.notes.get(&SocketRef::new(geom.id, spec.name.clone()))
+                        {
+                            ui.interact(row.rect, ui.id().with(("note", geom.id, index)), Sense::hover())
+                                .on_hover_text(note);
+                        }
                         continue;
                     }
                     let mut value = graph
@@ -1021,7 +1178,7 @@ impl NodeEditor {
                         .and_then(|n| n.input_value(&spec.name))
                         .map(std::borrow::Cow::into_owned)
                         .unwrap_or_else(|| spec.default.clone());
-                    let widget_rect = self.split_row(
+                    let (widget_rect, labelled) = self.split_row(
                         painter,
                         row.rect,
                         spec.display(),
@@ -1035,7 +1192,8 @@ impl NodeEditor {
                         ("in", geom.id, index),
                         &spec.widget,
                         &mut value,
-                        spec.display(),
+                        if labelled { "" } else { spec.display() },
+                        &tip(spec.display(), &spec.description),
                         &self.style,
                         zoom,
                     ) {
@@ -1058,7 +1216,7 @@ impl NodeEditor {
                         .and_then(|n| n.param(&spec.name))
                         .map(std::borrow::Cow::into_owned)
                         .unwrap_or_else(|| spec.default.clone());
-                    let widget_rect = self.split_row(
+                    let (widget_rect, labelled) = self.split_row(
                         painter,
                         row.rect,
                         spec.display(),
@@ -1072,7 +1230,8 @@ impl NodeEditor {
                         ("param", geom.id, index),
                         &spec.widget,
                         &mut value,
-                        spec.display(),
+                        if labelled { "" } else { spec.display() },
+                        &tip(spec.display(), &spec.description),
                         &self.style,
                         zoom,
                     ) {
@@ -1093,7 +1252,7 @@ impl NodeEditor {
     }
 
     /// Draw a row's label where the widget does not draw its own, and return
-    /// the rect left for the widget.
+    /// the rect left for the widget, and whether the label was drawn.
     fn split_row(
         &self,
         painter: &egui::Painter,
@@ -1102,13 +1261,18 @@ impl NodeEditor {
         widget: &Widget,
         font: &FontId,
         show_label: bool,
-    ) -> Rect {
+    ) -> (Rect, bool) {
+        // A filled-in text field would hide a label kept as its hint, so only
+        // a multi-line one, which needs the width, labels itself.
         let self_labeling = matches!(
             widget,
-            Widget::Checkbox | Widget::Text { .. } | Widget::Vec2 { .. } | Widget::Vec3 { .. }
+            Widget::Checkbox
+                | Widget::Text { multiline: true, .. }
+                | Widget::Vec2 { .. }
+                | Widget::Vec3 { .. }
         );
         if !show_label || self_labeling {
-            return row;
+            return (row, false);
         }
         let label_width = (row.width() * 0.45).min(90.0);
         draw::paint_clipped_text(
@@ -1120,7 +1284,7 @@ impl NodeEditor {
             font.clone(),
             self.style.body_text,
         );
-        Rect::from_min_max(pos2(row.left() + label_width + 2.0, row.top()), row.max)
+        (Rect::from_min_max(pos2(row.left() + label_width + 2.0, row.top()), row.max), true)
     }
 
     /// The "Align" submenu. Greyed out until two nodes are selected, since
@@ -1293,7 +1457,7 @@ impl NodeEditor {
         let zoom = viewport.zoom;
         let threshold = (self.style.wire_width * zoom).max(2.0) + 3.0;
         let mut best: Option<(f32, ConnectionId)> = None;
-        for conn in graph.connections() {
+        for conn in graph.connections().filter(|c| !self.stubbed.contains(&c.id)) {
             let (Some(from), Some(to)) = (
                 find_socket(geoms, &conn.from, SocketKind::Output),
                 find_link_end(geoms, conn),
@@ -1323,6 +1487,41 @@ impl NodeEditor {
     /// Read off the geometry, which already asked the graph what is linked,
     /// and off the schema, which already says what may be left alone. Nothing
     /// is looked up again and nothing new is declared.
+    /// A node's title and the values in its body, one per line, for a node
+    /// drawn too small or collapsed to show them.
+    fn summary<N: NodeData>(
+        &self,
+        graph: &Graph<N>,
+        template: &NodeTemplate,
+        node: NodeId,
+        title: &str,
+    ) -> String {
+        let mut lines = vec![title.to_owned()];
+        let Some(data) = graph.node(node) else {
+            return title.to_owned();
+        };
+        for spec in &template.params {
+            let value = data.param(&spec.name).map_or_else(|| spec.default.clone(), |v| v.into_owned());
+            lines.push(format!("{}: {value}", spec.display()));
+        }
+        for spec in &template.inputs {
+            let socket = SocketRef::new(node, spec.name.clone());
+            let wired = graph.connections().any(|c| c.to == socket);
+            let line = match (wired, self.notes.get(&socket)) {
+                (true, Some(note)) => format!("{}: {note}", spec.display()),
+                (true, None) => continue,
+                (false, _) if spec.multi || spec.widget == Widget::None => continue,
+                (false, _) => {
+                    let value =
+                        data.input_value(&spec.name).map_or_else(|| spec.default.clone(), |v| v.into_owned());
+                    format!("{}: {value}", spec.display())
+                }
+            };
+            lines.push(line);
+        }
+        lines.join("\n")
+    }
+
     fn row_is_missing(&self, template: &NodeTemplate, row: &RowGeometry, muted: bool) -> bool {
         let RowKind::Input(index) = row.kind else {
             return false;
@@ -1618,7 +1817,7 @@ impl NodeEditor {
 
         let (start, end) = (*start, *cursor);
         self.state.interaction = Interaction::Idle;
-        for conn in graph.connections() {
+        for conn in graph.connections().filter(|c| !self.stubbed.contains(&c.id)) {
             let (Some(from), Some(to)) = (
                 find_socket(geoms, &conn.from, SocketKind::Output),
                 find_link_end(geoms, conn),
@@ -2218,6 +2417,15 @@ enum Op {
 /// smooth device; touch phases only come from a touch surface; and a device
 /// reporting a *fraction* of a line is scrolling smoothly, whatever it calls
 /// itself. A wheel notch is a whole number of lines, so it falls through.
+/// A widget's hover text: its label, then what it is for.
+fn tip(label: &str, description: &str) -> String {
+    if description.is_empty() {
+        label.to_owned()
+    } else {
+        format!("{label}\n{description}")
+    }
+}
+
 fn is_trackpad(unit: egui::MouseWheelUnit, delta: Vec2, phase: egui::TouchPhase) -> bool {
     match unit {
         egui::MouseWheelUnit::Point => true,

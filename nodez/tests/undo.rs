@@ -140,8 +140,8 @@ fn typing_into_a_value_is_one_step_that_ctrl_z_takes_back() {
         node.input_value("value").unwrap().as_str().unwrap().to_owned()
     };
 
-    // With no pan and no zoom, graph space is screen space, and the field for
-    // an inline value sits just right of its socket.
+    // With no pan and no zoom, graph space is screen space. The field for an
+    // inline value sits right of its label, in the second half of the row.
     let node = rig.graph.node(id).unwrap();
     let socket = socket_anchor(
         &rig.graph,
@@ -153,7 +153,7 @@ fn typing_into_a_value_is_one_step_that_ctrl_z_takes_back() {
         None,
     )
     .unwrap();
-    rig.click(socket + vec2(30.0, 0.0));
+    rig.click(socket + vec2(110.0, 0.0));
     assert!(rig.ctx.text_edit_focused(), "the click should land in the field");
 
     for letter in ["a", "b", "c"] {

@@ -1,30 +1,38 @@
 //! Mapping a [`Widget`] spec onto real egui widgets inside a node body.
 
-use egui::{Align, Color32, Layout, Rect, Stroke, Ui, UiBuilder, Vec2};
+use egui::{Align, Color32, Layout, Rect, Response, Stroke, Ui, UiBuilder, Vec2};
 
 use crate::template::Widget;
 use crate::value::Value;
 
 use super::style::EditorStyle;
 
-/// Run `add` in a child `Ui` confined to `rect` with a stable id.
-fn cell<R>(
+/// Run `add` in a child `Ui` confined to `rect` with a stable id, and give
+/// the widget it adds `tip` as its hover text.
+fn cell(
     ui: &mut Ui,
     rect: Rect,
     salt: impl std::hash::Hash + std::fmt::Debug,
-    add: impl FnOnce(&mut Ui) -> R,
-) -> R {
-    ui.scope_builder(
-        UiBuilder::new()
-            .max_rect(rect)
-            .id_salt(salt)
-            .layout(Layout::left_to_right(Align::Center)),
-        |ui| {
-            ui.set_clip_rect(rect.intersect(ui.clip_rect()));
-            add(ui)
-        },
-    )
-    .inner
+    tip: &str,
+    add: impl FnOnce(&mut Ui) -> Response,
+) -> Response {
+    let response = ui
+        .scope_builder(
+            UiBuilder::new()
+                .max_rect(rect)
+                .id_salt(salt)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+                add(ui)
+            },
+        )
+        .inner;
+    if tip.is_empty() {
+        response
+    } else {
+        response.on_hover_text(tip)
+    }
 }
 
 /// Draw the editor for one value. Returns whether the value changed.
@@ -39,6 +47,7 @@ pub(crate) fn value_widget(
     widget: &Widget,
     value: &mut Value,
     label: &str,
+    tip: &str,
     style: &EditorStyle,
     zoom: f32,
 ) -> bool {
@@ -50,9 +59,10 @@ pub(crate) fn value_widget(
 
         Widget::Checkbox => {
             let mut current = value.as_bool().unwrap_or(false);
-            let changed = cell(ui, rect, salt, |ui| {
-                ui.add(egui::Checkbox::new(&mut current, label)).changed()
-            });
+            let changed = cell(ui, rect, salt, tip, |ui| {
+                ui.add(egui::Checkbox::new(&mut current, label))
+            })
+            .changed();
             if changed {
                 *value = Value::Bool(current);
             }
@@ -66,15 +76,15 @@ pub(crate) fn value_widget(
             suffix,
         } => {
             let mut current = value.as_i64().unwrap_or(0);
-            let changed = cell(ui, rect, salt, |ui| {
+            let changed = cell(ui, rect, salt, tip, |ui| {
                 ui.add(
                     egui::DragValue::new(&mut current)
                         .speed(*speed)
                         .range(*min..=*max)
                         .suffix(suffix.clone()),
                 )
-                .changed()
-            });
+            })
+            .changed();
             if changed {
                 *value = Value::Int(current);
             }
@@ -88,7 +98,7 @@ pub(crate) fn value_widget(
             suffix,
         } => {
             let mut current = value.as_f64().unwrap_or(0.0);
-            let changed = cell(ui, rect, salt, |ui| {
+            let changed = cell(ui, rect, salt, tip, |ui| {
                 ui.add(
                     egui::DragValue::new(&mut current)
                         .speed(*speed)
@@ -96,8 +106,8 @@ pub(crate) fn value_widget(
                         .suffix(suffix.clone())
                         .max_decimals(4),
                 )
-                .changed()
-            });
+            })
+            .changed();
             if changed {
                 *value = Value::Float(current);
             }
@@ -106,11 +116,11 @@ pub(crate) fn value_widget(
 
         Widget::Slider { min, max } => {
             let mut current = value.as_f64().unwrap_or(0.0);
-            let changed = cell(ui, rect, salt, |ui| {
+            let changed = cell(ui, rect, salt, tip, |ui| {
                 ui.spacing_mut().slider_width = ui.available_width() - 40.0 * zoom;
                 ui.add(egui::Slider::new(&mut current, *min..=*max).max_decimals(3))
-                    .changed()
-            });
+            })
+            .changed();
             if changed {
                 *value = Value::Float(current);
             }
@@ -119,7 +129,7 @@ pub(crate) fn value_widget(
 
         Widget::Text { multiline, hint } => {
             let mut current = value.as_str().unwrap_or_default().to_owned();
-            let changed = cell(ui, rect, salt, |ui| {
+            let changed = cell(ui, rect, salt, tip, |ui| {
                 let hint = if hint.is_empty() { label } else { hint.as_str() };
                 if *multiline {
                     ui.add_sized(
@@ -127,16 +137,15 @@ pub(crate) fn value_widget(
                         egui::TextEdit::multiline(&mut current)
                             .hint_text(hint),
                     )
-                    .changed()
                 } else {
                     ui.add_sized(
                         rect.size(),
                         egui::TextEdit::singleline(&mut current)
                             .hint_text(hint),
                     )
-                    .changed()
                 }
-            });
+            })
+            .changed();
             if changed {
                 *value = Value::Text(current);
             }
@@ -150,7 +159,7 @@ pub(crate) fn value_widget(
                 .or_else(|| options.first().cloned())
                 .unwrap_or_default();
             let mut picked = current.clone();
-            cell(ui, rect, salt, |ui| {
+            cell(ui, rect, salt, tip, |ui| {
                 egui::ComboBox::from_id_salt(("nodez-combo", salt))
                     .width(rect.width())
                     .selected_text(current.clone())
@@ -158,7 +167,8 @@ pub(crate) fn value_widget(
                         for option in options {
                             ui.selectable_value(&mut picked, option.clone(), option);
                         }
-                    });
+                    })
+                    .response
             });
             if picked != current {
                 *value = Value::Choice(picked);
@@ -181,11 +191,12 @@ pub(crate) fn value_widget(
             } else {
                 egui::color_picker::Alpha::Opaque
             };
-            let changed = cell(ui, rect, salt, |ui| {
+            let changed = cell(ui, rect, salt, tip, |ui| {
                 let size = egui::vec2(rect.width(), rect.height());
                 ui.spacing_mut().interact_size = size;
-                egui::color_picker::color_edit_button_srgba(ui, &mut color, alpha_mode).changed()
-            });
+                egui::color_picker::color_edit_button_srgba(ui, &mut color, alpha_mode)
+            })
+            .changed();
             if changed {
                 *value = Value::Color([
                     to_f32(color.r()),
@@ -199,7 +210,7 @@ pub(crate) fn value_widget(
 
         Widget::Vec2 { speed } => {
             let mut current = value.as_vec2().unwrap_or([0.0; 2]);
-            let changed = vector_rows(ui, rect, salt, &mut current, &["X", "Y"], *speed, style, zoom);
+            let changed = vector_rows(ui, rect, salt, tip, &mut current, &["X", "Y"], *speed, style, zoom);
             if changed {
                 *value = Value::Vec2(current);
             }
@@ -209,7 +220,7 @@ pub(crate) fn value_widget(
         Widget::Vec3 { speed } => {
             let mut current = value.as_vec3().unwrap_or([0.0; 3]);
             let changed =
-                vector_rows(ui, rect, salt, &mut current, &["X", "Y", "Z"], *speed, style, zoom);
+                vector_rows(ui, rect, salt, tip, &mut current, &["X", "Y", "Z"], *speed, style, zoom);
             if changed {
                 *value = Value::Vec3(current);
             }
@@ -223,6 +234,7 @@ fn vector_rows(
     ui: &mut Ui,
     rect: Rect,
     salt: impl std::hash::Hash + Copy + std::fmt::Debug,
+    tip: &str,
     values: &mut [f32],
     labels: &[&str],
     speed: f64,
@@ -243,15 +255,15 @@ fn vector_rows(
             egui::pos2(rect.right(), top + row_height),
         );
         let mut component = f64::from(values[i]);
-        let row_changed = cell(ui, row, (salt, i), |ui| {
+        let row_changed = cell(ui, row, (salt, i), tip, |ui| {
             ui.add(
                 egui::DragValue::new(&mut component)
                     .speed(speed)
                     .prefix(format!("{}  ", labels[i]))
                     .max_decimals(4),
             )
-            .changed()
-        });
+        })
+        .changed();
         if row_changed {
             values[i] = component as f32;
             changed = true;

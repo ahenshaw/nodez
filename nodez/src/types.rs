@@ -43,6 +43,12 @@ pub struct DataType {
     /// A wildcard type connects to everything. Useful for reroute / group nodes.
     pub wildcard: bool,
     pub description: String,
+    /// Draw wires of this type as short labelled stubs at each end rather
+    /// than across the canvas, for values many nodes share, such as
+    /// settings. Only an output feeding several inputs is stubbed; see
+    /// [`crate::EditorStyle::stub_fan_out`]. A stub opens into the whole wire while either of its nodes
+    /// is hovered, and [`crate::EditorStyle::stub_wires`] turns stubs off.
+    pub stub: bool,
     /// Types this one may be implicitly converted *to* when connecting.
     casts_to: Vec<DataTypeId>,
 }
@@ -78,6 +84,7 @@ impl DataTypeBuilder {
                 shape: SocketShape::Circle,
                 wildcard: false,
                 description: String::new(),
+                stub: false,
                 casts_to: Vec::new(),
             },
         }
@@ -100,6 +107,12 @@ impl DataTypeBuilder {
 
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.ty.description = description.into();
+        self
+    }
+
+    /// Draw this type's wires as short labelled stubs. See [`DataType::stub`].
+    pub fn stub(mut self, stub: bool) -> Self {
+        self.ty.stub = stub;
         self
     }
 

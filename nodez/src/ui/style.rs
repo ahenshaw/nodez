@@ -19,6 +19,15 @@ pub struct EditorStyle {
     pub grid_spacing: f32,
     pub grid_subdivisions: u32,
     pub show_grid: bool,
+    /// A key in the corner of the canvas to each data type's socket.
+    pub show_legend: bool,
+    /// Draw the wires of stub types (see [`crate::DataTypeBuilder::stub`])
+    /// as labelled stubs. Off, every wire is drawn whole.
+    pub stub_wires: bool,
+    /// How many inputs one output of a stub type must feed before its wires
+    /// become stubs. A value shared that widely is clutter as wires; one
+    /// going to a single input is clearer drawn whole.
+    pub stub_fan_out: usize,
 
     // ------------------------------------------------------------- nodes
     pub node_fill: Color32,
@@ -137,6 +146,9 @@ impl EditorStyle {
             grid_spacing: 20.0,
             grid_subdivisions: 5,
             show_grid: true,
+            show_legend: false,
+            stub_wires: true,
+            stub_fan_out: 2,
 
             node_fill: Color32::from_rgba_premultiplied(0x25, 0x25, 0x25, 0xF7),
             node_outline: Color32::from_rgb(0x0D, 0x0D, 0x0D),
