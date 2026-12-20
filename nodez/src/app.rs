@@ -129,6 +129,9 @@ pub struct EditorApp<N: NodeData = DynNode> {
     /// view, as it does while a window settles at its size, it is framed
     /// again.
     framed_in: Option<egui::Rect>,
+    /// The legend's size when the graph was framed, so a legend shown,
+    /// hidden or resized while the view is still the framed one reframes it.
+    framed_legend: Option<egui::Vec2>,
     /// Frame every graph that is opened, rather than show it where it was
     /// last looked at.
     fit_on_open: bool,
@@ -218,6 +221,7 @@ impl<N: NodeData> EditorApp<N> {
             route_wires: true,
             frame_next: true,
             framed_in: None,
+            framed_legend: None,
             fit_on_open: false,
             window: ([1480.0, 920.0], false),
             maximize_tries: 0,
@@ -646,11 +650,13 @@ impl<N: NodeData> EditorApp<N> {
         if touched {
             self.framed_in = None;
         }
-        let resized = self.framed_in.is_some_and(|framed| framed != rect);
+        let resized = self.framed_in.is_some_and(|framed| framed != rect)
+            || (self.framed_in.is_some() && self.framed_legend != self.editor.legend_size());
         if self.frame_next || resized {
             self.frame_next = false;
             self.editor.fit_to_graph(rect, &self.graph, &self.library);
             self.framed_in = Some(rect);
+            self.framed_legend = self.editor.legend_size();
         }
         let response = self.editor.show(ui, &self.library, &mut self.graph);
         if response.changed

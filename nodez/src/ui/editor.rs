@@ -163,19 +163,25 @@ impl EditorState {
 
     /// Fit a graph-space rectangle into the view, with a little margin.
     pub fn fit(&mut self, screen: Rect, bounds: Rect, style: &EditorStyle) {
+        self.fit_in(screen, screen, bounds, style);
+    }
+
+    /// Fit a graph-space rectangle into `area`, a part of the editor's
+    /// `screen`, with a little margin.
+    pub fn fit_in(&mut self, screen: Rect, area: Rect, bounds: Rect, style: &EditorStyle) {
         if bounds.width() <= 0.0 || bounds.height() <= 0.0 {
             return;
         }
         let margin = 40.0;
         let available = vec2(
-            (screen.width() - margin * 2.0).max(1.0),
-            (screen.height() - margin * 2.0).max(1.0),
+            (area.width() - margin * 2.0).max(1.0),
+            (area.height() - margin * 2.0).max(1.0),
         );
         let zoom = (available.x / bounds.width())
             .min(available.y / bounds.height())
             .clamp(style.min_zoom, style.max_zoom);
         self.zoom = zoom;
-        self.center_on(screen, bounds.center());
+        self.pan = (area.center() - screen.min) / zoom - bounds.center().to_vec2();
     }
 }
 
@@ -198,6 +204,8 @@ pub struct NodeEditor {
     pub notes: HashMap<SocketRef, String>,
     /// The wires drawn as stubs this frame, which cannot be hovered or cut.
     stubbed: HashSet<ConnectionId>,
+    /// The legend's size when last drawn, which framing keeps clear of.
+    legend: Option<Vec2>,
     /// The rect the editor was last drawn in, used when framing the view.
     last_screen: Rect,
 }
@@ -212,6 +220,7 @@ impl Default for NodeEditor {
             node_menu: Vec::new(),
             notes: HashMap::new(),
             stubbed: HashSet::new(),
+            legend: None,
             last_screen: Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0)),
         }
     }
@@ -295,16 +304,47 @@ impl NodeEditor {
         library: &NodeLibrary,
     ) {
         let style = &self.style;
-        let Some(bounds) = graph.bounds(|node| node_size(graph, library, node, style).y) else {
+        let rects: Vec<Rect> = graph
+            .nodes()
+            .map(|node| Rect::from_min_size(node.position, node_size(graph, library, node, style)))
+            .collect();
+        self.fit_rects(screen, &rects);
+    }
+
+    /// The legend's size as last drawn, or `None` while it is hidden.
+    pub fn legend_size(&self) -> Option<Vec2> {
+        self.legend
+    }
+
+    /// Frame graph-space rectangles, keeping them off the legend: if the
+    /// plain fit puts any under it, fit them beside it or above it instead,
+    /// whichever leaves them larger.
+    fn fit_rects(&mut self, screen: Rect, rects: &[Rect]) {
+        let Some(bounds) = rects.iter().copied().reduce(Rect::union) else {
             return;
         };
-        // `bounds` used each node's stored width; widen by the drawn width.
-        let mut rect = bounds;
-        for node in graph.nodes() {
-            let size = node_size(graph, library, node, style);
-            rect = rect.union(Rect::from_min_size(node.position, size));
+        self.state.fit(screen, bounds, &self.style);
+        let Some(legend) = self.legend else { return };
+        let corner = legend_rect(screen, legend).expand(6.0);
+        let covered = |state: &EditorState| {
+            rects.iter().any(|rect| {
+                let on_screen = Rect::from_min_max(
+                    screen.min + (rect.min.to_vec2() + state.pan) * state.zoom,
+                    screen.min + (rect.max.to_vec2() + state.pan) * state.zoom,
+                );
+                on_screen.intersects(corner)
+            })
+        };
+        if !covered(&self.state) {
+            return;
         }
-        self.state.fit(screen, rect, &self.style);
+        let mut beside = self.state.clone();
+        let right_of = Rect::from_min_max(pos2(corner.right(), screen.top()), screen.max);
+        beside.fit_in(screen, right_of, bounds, &self.style);
+        let mut above = self.state.clone();
+        let over = Rect::from_min_max(screen.min, pos2(screen.right(), corner.top()));
+        above.fit_in(screen, over, bounds, &self.style);
+        self.state = if beside.zoom >= above.zoom { beside } else { above };
     }
 
     /// Draw the editor, filling the available space.
@@ -391,9 +431,11 @@ impl NodeEditor {
 
         self.paint_stubs(&painter, graph, library, &geoms, zoom);
         self.paint_overlays(&painter, graph, library, &geoms, &viewport, hovered_socket.as_ref());
-        if self.style.show_legend {
-            self.paint_legend(&painter, library, viewport.screen);
-        }
+        self.legend = if self.style.show_legend {
+            self.paint_legend(&painter, library, viewport.screen)
+        } else {
+            None
+        };
         self.handle_background(
             &background,
             &geoms,
@@ -640,7 +682,7 @@ impl NodeEditor {
     /// A key to the data types, in the canvas's lower-left corner: each one
     /// the library's sockets use, drawn as its socket, with its name. It
     /// keeps its size whatever the zoom.
-    fn paint_legend(&self, painter: &egui::Painter, library: &NodeLibrary, screen: Rect) {
+    fn paint_legend(&self, painter: &egui::Painter, library: &NodeLibrary, screen: Rect) -> Option<Vec2> {
         let mut used: Vec<DataTypeId> = library
             .iter()
             .flat_map(|(_, t)| t.inputs.iter().chain(&t.outputs).map(|s| s.ty))
@@ -648,7 +690,7 @@ impl NodeEditor {
         used.sort_by_key(|id| id.index());
         used.dedup();
         if used.is_empty() {
-            return;
+            return None;
         }
         let font = FontId::proportional(self.style.body_font_size.max(11.0));
         let line = font.size + 6.0;
@@ -662,7 +704,7 @@ impl NodeEditor {
             })
             .fold(0.0, f32::max);
         let size = vec2(pad * 2.0 + swatch + widest, pad * 2.0 + line * used.len() as f32);
-        let rect = Rect::from_min_size(pos2(screen.left() + 10.0, screen.bottom() - 10.0 - size.y), size);
+        let rect = legend_rect(screen, size);
         painter.rect(
             rect,
             6.0,
@@ -693,6 +735,7 @@ impl NodeEditor {
                 self.style.body_text,
             );
         }
+        Some(size)
     }
 
     fn paint_overlays<N: NodeData>(
@@ -2343,19 +2386,12 @@ impl NodeEditor {
         subset: Option<&HashSet<NodeId>>,
     ) {
         let style = &self.style;
-        let mut bounds: Option<Rect> = None;
-        for node in graph.nodes() {
-            if subset.is_some_and(|s| !s.contains(&node.id)) {
-                continue;
-            }
-            let size = node_size(graph, library, node, style);
-            let rect = Rect::from_min_size(node.position, size);
-            bounds = Some(bounds.map_or(rect, |b| b.union(rect)));
-        }
-        if let Some(bounds) = bounds {
-            let screen = self.last_screen;
-            self.state.fit(screen, bounds, &self.style);
-        }
+        let rects: Vec<Rect> = graph
+            .nodes()
+            .filter(|node| subset.is_none_or(|s| s.contains(&node.id)))
+            .map(|node| Rect::from_min_size(node.position, node_size(graph, library, node, style)))
+            .collect();
+        self.fit_rects(self.last_screen, &rects);
     }
 }
 
@@ -2417,6 +2453,11 @@ enum Op {
 /// smooth device; touch phases only come from a touch surface; and a device
 /// reporting a *fraction* of a line is scrolling smoothly, whatever it calls
 /// itself. A wheel notch is a whole number of lines, so it falls through.
+/// Where the legend sits: the lower-left corner of the editor.
+fn legend_rect(screen: Rect, size: Vec2) -> Rect {
+    Rect::from_min_size(pos2(screen.left() + 10.0, screen.bottom() - 10.0 - size.y), size)
+}
+
 /// A widget's hover text: its label, then what it is for.
 fn tip(label: &str, description: &str) -> String {
     if description.is_empty() {
