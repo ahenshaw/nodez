@@ -198,6 +198,10 @@ pub struct Node<N = DynNode> {
     pub collapsed: bool,
     /// Blender's `M`: keep the node but exclude it from evaluation.
     pub muted: bool,
+    /// A note drawn under the node, as GNU Radio Companion draws a block's
+    /// comment. Empty for none.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "String::is_empty"))]
+    pub comment: String,
     /// Whatever this domain stores per node.
     pub data: N,
 }
@@ -379,6 +383,7 @@ impl<N: NodeData> Graph<N> {
             width: spec.width,
             collapsed: false,
             muted: false,
+            comment: String::new(),
             data: N::new(spec),
         };
 
@@ -961,6 +966,7 @@ impl<N: NodeData> Graph<N> {
                     width: node.width,
                     collapsed: node.collapsed,
                     muted: node.muted,
+                    comment: node.comment.clone(),
                     data,
                 },
             );

@@ -30,7 +30,7 @@ pub use action::EditorAction;
 pub use arrange::{auto_layout, route_wires};
 pub use geometry::{
     NodeGeometry, RowGeometry, RowKind, SocketGeometry, Viewport, bezier_point, free_position,
-    distance_to_bezier, node_geometry, node_size, socket_anchor, wire_path,
+    comment_height, distance_to_bezier, node_geometry, node_size, socket_anchor, wire_path,
 };
 pub use style::{EditorStyle, ScrollMode};
 pub use wire::{WireMesh, lerp_color, wire_mesh};

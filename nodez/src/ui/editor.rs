@@ -85,6 +85,11 @@ pub struct EditorState {
     menu: Option<MenuState>,
     renaming: Option<NodeId>,
     rename_buffer: String,
+    /// The node whose comment is being edited, under it.
+    commenting: Option<NodeId>,
+    comment_buffer: String,
+    /// The comment box has just opened and wants the keyboard.
+    comment_focus: bool,
     /// Set when a node should be raised at the end of the frame.
     raise: Option<NodeId>,
     /// Whether the scroll in flight came from a trackpad rather than a wheel.
@@ -107,6 +112,9 @@ impl Default for EditorState {
             menu: None,
             renaming: None,
             rename_buffer: String::new(),
+            commenting: None,
+            comment_buffer: String::new(),
+            comment_focus: false,
             raise: None,
             scroll_is_trackpad: false,
             history: history::History::default(),
@@ -154,6 +162,7 @@ impl EditorState {
         self.interaction = Interaction::Idle;
         self.menu = None;
         self.renaming = None;
+        self.commenting = None;
     }
 
     /// Center the view on a graph-space point.
@@ -852,9 +861,9 @@ impl NodeEditor {
         actions: &mut Vec<EditorAction>,
     ) -> bool {
         let zoom = viewport.zoom;
-        let Some((title, template_id, collapsed, muted)) = graph
+        let Some((title, template_id, collapsed, muted, comment)) = graph
             .node(geom.id)
-            .map(|n| (n.title.clone(), n.template, n.collapsed, n.muted))
+            .map(|n| (n.title.clone(), n.template, n.collapsed, n.muted, n.comment.clone()))
         else {
             return false;
         };
@@ -935,6 +944,8 @@ impl NodeEditor {
             }
         }
 
+        self.show_comment(ui, painter, node_id, geom, &comment, zoom, ops);
+
         // Double-clicking the body asks to open what is inside. Nothing here
         // knows whether this node is a group; whoever holds the library does,
         // and says so by doing nothing if it is not.
@@ -988,7 +999,7 @@ impl NodeEditor {
         }
 
         let is_group = library.is_group(template_id);
-        self.node_context_menu(&response, geom.id, is_group, ops, actions);
+        self.node_context_menu(&response, geom.id, &comment, is_group, ops, actions);
 
         // Resize grip on the right edge.
         let grip = geom.resize_handle(5.0 * zoom);
@@ -1402,10 +1413,78 @@ impl NodeEditor {
         });
     }
 
+    /// The node's comment, under it, or the box it is being edited in.
+    /// Lines starting with ⚠ are warnings, and drawn as such.
+    #[allow(clippy::too_many_arguments)]
+    fn show_comment(
+        &mut self,
+        ui: &mut Ui,
+        painter: &egui::Painter,
+        node_id: Id,
+        geom: &geometry::NodeGeometry,
+        comment: &str,
+        zoom: f32,
+        ops: &mut Vec<Op>,
+    ) {
+        let size = self.style.body_font_size * zoom;
+        let top = geom.rect.bottom() + geometry::COMMENT_GAP * zoom;
+        let width = geom.rect.width();
+        if self.state.commenting == Some(geom.id) {
+            let rect = Rect::from_min_size(pos2(geom.rect.left(), top), vec2(width, size * 1.3 * 4.0 + 8.0));
+            let edit = ui.put(
+                rect,
+                egui::TextEdit::multiline(&mut self.state.comment_buffer)
+                    .font(FontId::proportional(size.max(6.0)))
+                    .hint_text("Comment (Ctrl+Enter)")
+                    .desired_width(width),
+            );
+            // Once, so a click elsewhere can take the focus and finish.
+            if std::mem::take(&mut self.state.comment_focus) {
+                edit.request_focus();
+            }
+            // By the event's own modifiers: Ctrl can be let go of within the
+            // same frame, and then the frame's say it is up.
+            let (done, cancel) = ui.input(|i| {
+                let done = i.events.iter().any(|e| {
+                    matches!(e, egui::Event::Key { key: Key::Enter, pressed: true, modifiers, .. } if modifiers.command)
+                });
+                (done, i.key_pressed(Key::Escape))
+            });
+            if cancel {
+                self.state.commenting = None;
+            } else if done || edit.lost_focus() {
+                ops.push(Op::SetComment(geom.id, self.state.comment_buffer.clone()));
+                self.state.commenting = None;
+            }
+            return;
+        }
+        // Too small to read, it would only be a smudge.
+        if comment.trim().is_empty() || size < 4.0 {
+            return;
+        }
+        let mut job = egui::text::LayoutJob::default();
+        job.wrap.max_width = width;
+        let plain = self.style.body_text.gamma_multiply(0.75);
+        for (i, line) in comment.trim_end().lines().enumerate() {
+            let color = if line.trim_start().starts_with('⚠') { WARNING } else { plain };
+            let text = if i == 0 { line.to_owned() } else { format!("\n{line}") };
+            job.append(&text, 0.0, egui::TextFormat::simple(FontId::proportional(size), color));
+        }
+        let galley = painter.layout_job(job);
+        let rect = Rect::from_min_size(pos2(geom.rect.left(), top), galley.size());
+        painter.galley(rect.min, galley, plain);
+        if ui.interact(rect, node_id.with("comment"), Sense::click()).double_clicked() {
+            self.state.commenting = Some(geom.id);
+            self.state.comment_buffer = comment.to_owned();
+            self.state.comment_focus = true;
+        }
+    }
+
     fn node_context_menu(
         &mut self,
         response: &Response,
         node: NodeId,
+        comment: &str,
         is_group: bool,
         ops: &mut Vec<Op>,
         actions: &mut Vec<EditorAction>,
@@ -1414,6 +1493,12 @@ impl NodeEditor {
             if ui.button("Rename\u{2026}").clicked() {
                 self.state.renaming = Some(node);
                 self.state.rename_buffer.clear();
+                ui.close();
+            }
+            if ui.button("Comment…").clicked() {
+                self.state.commenting = Some(node);
+                self.state.comment_buffer = comment.to_owned();
+                self.state.comment_focus = true;
                 ui.close();
             }
             if ui.button("Duplicate").clicked() {
@@ -2299,6 +2384,17 @@ impl NodeEditor {
                 }
                 false
             }
+            Op::SetComment(id, comment) => {
+                let comment = comment.trim_end().to_owned();
+                match graph.node_mut(id) {
+                    Some(node) if node.comment != comment => {
+                        node.comment = comment;
+                        actions.push(EditorAction::NodeCommented(id));
+                        true
+                    }
+                    _ => false,
+                }
+            }
             Op::RestorePositions(origins) => {
                 for (id, position) in origins {
                     if let Some(node) = graph.node_mut(id) {
@@ -2423,6 +2519,9 @@ struct HoveredSocket {
     slot: Option<u32>,
 }
 
+/// The color of a comment line that warns, one starting with ⚠.
+const WARNING: egui::Color32 = egui::Color32::from_rgb(0xE8, 0xB0, 0x40);
+
 /// Structural edits are queued during drawing and applied at the end of the
 /// frame, so the layout the user clicked on stays valid while it is handled.
 #[derive(Clone, Debug)]
@@ -2454,6 +2553,7 @@ enum Op {
     ToggleMute(NodeId),
     ToggleMuteSelected,
     Rename(NodeId, String),
+    SetComment(NodeId, String),
     RestorePositions(Vec<(NodeId, Pos2)>),
     AlignSelected(crate::layout::Align),
     DistributeSelected(crate::layout::Axis, crate::layout::Spacing),

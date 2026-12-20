@@ -331,6 +331,7 @@ its own id, so uncategorised nodes stay distinguishable from each other.
 | `A` / `Alt`+`A` | select all / none |
 | `Home` / `.` | frame everything / the selection |
 | Double-click a header | rename |
+| `RMB` › Comment…, double-click a comment | write or edit the comment under a node |
 | `RMB` on a node | context menu, including align and spacing |
 
 ## Making the app your own
@@ -587,6 +588,19 @@ is deliberately switched off rather than unfinished, so it is never marked.
 
 `EditorStyle::show_missing_inputs` turns it off, and the demo's Unfilled box
 flips it live.
+
+## Comments
+
+A node can carry a comment, drawn under it as GNU Radio Companion draws a
+block's. It is `Node::comment`, saved with the graph only when there is one,
+so older files load unchanged. Right-click › **Comment…** or a double-click
+on the comment edits it. Ctrl+Enter or a click elsewhere finishes, Esc
+cancels, and it is one undo step.
+
+A line that starts with ⚠ is drawn in amber. That is how an app can flag
+something on a node for someone to look at. The FutureSDR companion uses it
+to mark what an imported flowgraph lost. Auto layout and wire routing leave
+room under a node for its comment.
 
 ## Reusable node groups
 

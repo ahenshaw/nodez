@@ -571,6 +571,27 @@ fn a_straight_wire_costs_nothing_to_store() {
     assert!(!serde_json::to_string(&graph).unwrap().contains("waypoints"));
 }
 
+#[test]
+fn a_comment_survives_a_save_and_load() {
+    let f = fixture();
+    let mut graph = Graph::new();
+    let a = graph.add_node(&f.library, f.text, pos2(0.0, 0.0));
+    let b = graph.add_node(&f.library, f.text, pos2(0.0, 0.0));
+    graph.node_mut(a).unwrap().comment = "Two lines\nof comment".into();
+
+    let json = serde_json::to_string(&graph).unwrap();
+    let restored: Graph = serde_json::from_str(&json).unwrap();
+    assert_eq!(restored.node(a).unwrap().comment, "Two lines\nof comment");
+    // A node without one stores nothing, so graphs saved before comments
+    // read the same, and still load.
+    assert_eq!(json.matches("\"comment\"").count(), 1);
+    let old = json.replace(",\"comment\":\"Two lines\\nof comment\"", "");
+    assert!(!old.contains("comment"), "{old}");
+    let restored: Graph = serde_json::from_str(&old).unwrap();
+    assert_eq!(restored.node(a).unwrap().comment, "");
+    assert_eq!(restored.node(b).unwrap().comment, "");
+}
+
 /// An input that has to be wired and is not, which is what the editor marks.
 ///
 /// Which inputs those are is read off the schema: an inline editor is a value

@@ -4,10 +4,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::graph::{ConnectionId, CycleError, Graph, NodeData, NodeId};
+use crate::graph::{ConnectionId, CycleError, Graph, Node, NodeData, NodeId};
 use crate::layout::{LayoutOptions, RouteOptions, layered, route_links};
+use emath::{Vec2, vec2};
 use crate::template::NodeLibrary;
 
+use super::geometry::comment_height;
 use super::{EditorStyle, node_size, socket_anchor};
 
 /// Steer every wire around the nodes in its way, with the curves `style`
@@ -34,6 +36,13 @@ pub fn route_wires<N: NodeData>(
     Ok(())
 }
 
+/// A node's size with its comment under it, which wires go round and
+/// neighbours keep clear of.
+fn with_comment<N: NodeData>(graph: &Graph<N>, library: &NodeLibrary, node: &Node<N>, style: &EditorStyle) -> Vec2 {
+    let size = node_size(graph, library, node, style);
+    size + vec2(0.0, comment_height(node, size.x, style))
+}
+
 fn route<N: NodeData>(graph: &mut Graph<N>, library: &NodeLibrary, style: &EditorStyle) -> Result<(), CycleError> {
     route_links(
         graph,
@@ -43,7 +52,7 @@ fn route<N: NodeData>(graph: &mut Graph<N>, library: &NodeLibrary, style: &Edito
             max_curve: style.wire_max_curve,
             ..RouteOptions::default()
         },
-        |graph, node| node_size(graph, library, node, style),
+        |graph, node| with_comment(graph, library, node, style),
         |graph, socket, kind, slot| {
             let node = graph.node(socket.node)?;
             socket_anchor(graph, library, node, style, kind, &socket.socket, slot)
@@ -85,7 +94,7 @@ fn lay_out<N: NodeData>(graph: &mut Graph<N>, library: &NodeLibrary, style: &Edi
             row_gap: 22.0,
             ..LayoutOptions::default()
         },
-        |graph, node| node_size(graph, library, node, style),
+        |graph, node| with_comment(graph, library, node, style),
     )
 }
 

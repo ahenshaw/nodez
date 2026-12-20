@@ -216,6 +216,25 @@ fn row_plan<N: NodeData>(
 ///
 /// Pass this to [`crate::layout::layered`] so automatic layout agrees with what
 /// the editor draws.
+/// The space a node's comment takes under it, estimated from its length so
+/// layout can leave room without a font: wrapped to the node's width, at
+/// [`EditorStyle::body_font_size`]. Zero without a comment.
+pub fn comment_height<N: NodeData>(node: &Node<N>, width: f32, style: &EditorStyle) -> f32 {
+    if node.comment.trim().is_empty() {
+        return 0.0;
+    }
+    let per_line = (width / (style.body_font_size * 0.55)).max(8.0) as usize;
+    let lines: usize = node
+        .comment
+        .lines()
+        .map(|line| line.chars().count().div_ceil(per_line).max(1))
+        .sum();
+    COMMENT_GAP + lines as f32 * style.body_font_size * 1.3
+}
+
+/// Between a node's bottom edge and its comment.
+pub const COMMENT_GAP: f32 = 4.0;
+
 pub fn node_size<N: NodeData>(
     graph: &Graph<N>,
     library: &NodeLibrary,

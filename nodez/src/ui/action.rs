@@ -21,6 +21,8 @@ pub enum EditorAction {
         param: String,
     },
     NodeRenamed(NodeId),
+    /// A node's comment was written, changed or cleared.
+    NodeCommented(NodeId),
     SelectionChanged,
     /// `Ctrl+G`: make a group of the selection. The editor has no library to
     /// register one in, so it asks.
