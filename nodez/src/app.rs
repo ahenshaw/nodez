@@ -134,6 +134,10 @@ pub struct EditorApp<N: NodeData = DynNode> {
     fit_on_open: bool,
     /// The window's size in points, and whether it starts maximized.
     window: ([f32; 2], bool),
+    /// Frames left in which to ask for the window to be maximized. Asked at
+    /// creation, a window manager can drop it, as the window is not on
+    /// screen yet; asked again once it is, it holds.
+    maximize_tries: u32,
     /// Route a graph that arrived whole, before it is first drawn.
     route_next: bool,
     /// Whether wires were drawn as stubs when last routed; switching stubs
@@ -216,6 +220,7 @@ impl<N: NodeData> EditorApp<N> {
             framed_in: None,
             fit_on_open: false,
             window: ([1480.0, 920.0], false),
+            maximize_tries: 0,
             route_next: true,
             routed_stubs: true,
             inside: Vec::new(),
@@ -259,6 +264,7 @@ impl<N: NodeData> EditorApp<N> {
     /// maximized. The default is 1480 by 920.
     pub fn window_size(mut self, size: [f32; 2], maximized: bool) -> Self {
         self.window = (size, maximized);
+        self.maximize_tries = if maximized { 60 } else { 0 };
         self
     }
 
@@ -539,6 +545,16 @@ impl<N: NodeData + 'static> EditorApp<N> {
 #[cfg(feature = "app")]
 impl<N: NodeData + 'static> eframe::App for EditorApp<N> {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if self.maximize_tries > 0 {
+            let ctx = ui.ctx().clone();
+            if ctx.input(|i| i.viewport().maximized) == Some(true) {
+                self.maximize_tries = 0;
+            } else {
+                self.maximize_tries -= 1;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            }
+        }
         EditorApp::ui(self, ui);
     }
 }
