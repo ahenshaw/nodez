@@ -202,6 +202,11 @@ pub struct NodeEditor {
     /// label while it is wired. Set it as the graph changes; the editor only
     /// reads it.
     pub notes: HashMap<SocketRef, String>,
+    /// The type to draw a socket as, where the app knows better than the
+    /// template: a generic socket whose type has been worked out, say. Only
+    /// the look follows it, fill, shape and wires; what may connect still
+    /// goes by the declared type. Set it as the graph changes.
+    pub shown_types: HashMap<(SocketRef, SocketKind), DataTypeId>,
     /// The wires drawn as stubs this frame, which cannot be hovered or cut.
     stubbed: HashSet<ConnectionId>,
     /// The legend's size when last drawn, which framing keeps clear of.
@@ -219,6 +224,7 @@ impl Default for NodeEditor {
             scroll_mode: ScrollMode::default(),
             node_menu: Vec::new(),
             notes: HashMap::new(),
+            shown_types: HashMap::new(),
             stubbed: HashSet::new(),
             legend: None,
             last_screen: Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0)),
@@ -309,6 +315,15 @@ impl NodeEditor {
             .map(|node| Rect::from_min_size(node.position, node_size(graph, library, node, style)))
             .collect();
         self.fit_rects(screen, &rects);
+    }
+
+    /// The type a socket is drawn as: its entry in `shown_types`, or the
+    /// one it was declared with.
+    fn shown_ty(&self, node: NodeId, socket: &geometry::SocketGeometry) -> DataTypeId {
+        self.shown_types
+            .get(&(SocketRef::new(node, socket.name.clone()), socket.kind))
+            .copied()
+            .unwrap_or(socket.ty)
     }
 
     /// The legend's size as last drawn, or `None` while it is hidden.
@@ -602,8 +617,8 @@ impl NodeEditor {
                 from.center,
                 to.center,
                 &waypoints,
-                library.types.color(from.ty),
-                library.types.color(to.ty),
+                library.types.color(self.shown_ty(conn.from.node, from)),
+                library.types.color(self.shown_ty(conn.to.node, to)),
                 &self.style,
                 zoom,
                 highlighted,
@@ -652,7 +667,7 @@ impl NodeEditor {
             let label = self.notes.get(&conn.from).cloned().unwrap_or_else(|| {
                 graph.node(conn.from.node).map(|n| n.title.clone()).unwrap_or_default()
             });
-            let color = library.types.color(from.ty);
+            let color = library.types.color(self.shown_ty(conn.from.node, from));
             if labelled.insert(&conn.from) {
                 self.paint_stub(painter, from.center, 1.0, &label, color, zoom);
             }
@@ -1107,7 +1122,7 @@ impl NodeEditor {
                     draw::paint_free_slot(
                         painter,
                         socket.center,
-                        library.types.color(socket.ty),
+                        library.types.color(self.shown_ty(geom.id, socket)),
                         &self.style,
                         zoom,
                         state,
@@ -1118,8 +1133,8 @@ impl NodeEditor {
                     painter,
                     socket.center,
                     draw::SocketLook {
-                        color: library.types.color(socket.ty),
-                        shape: library.types.shape(socket.ty),
+                        color: library.types.color(self.shown_ty(geom.id, socket)),
+                        shape: library.types.shape(self.shown_ty(geom.id, socket)),
                         missing: self.socket_is_missing(template, socket, muted),
                     },
                     &self.style,
@@ -1134,11 +1149,12 @@ impl NodeEditor {
                     template.outputs.get(socket.index)
                 };
                 if let Some(spec) = spec {
-                    let mut text = format!(
-                        "{} \u{2014} {}",
-                        spec.display(),
-                        library.types.name(socket.ty)
-                    );
+                    let shown = self.shown_ty(geom.id, socket);
+                    let mut text = format!("{} \u{2014} {}", spec.display(), library.types.name(shown));
+                    if shown != socket.ty {
+                        let declared = library.types.get(socket.ty).map_or("", |t| t.display());
+                        text.push_str(&format!(" (worked out; declared {declared})"));
+                    }
                     if let Some(note) = self.notes.get(&SocketRef::new(geom.id, spec.name.clone())) {
                         text.push('\n');
                         text.push_str(note);
