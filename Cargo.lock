@@ -544,7 +544,7 @@ dependencies = [
 [[package]]
 name = "blit-kit"
 version = "0.1.0"
-source = "git+https://github.com/ahenshaw/blit-kit?rev=8be140c93803385ac2405d21477c7ed7b7c647d6#8be140c93803385ac2405d21477c7ed7b7c647d6"
+source = "git+https://github.com/ahenshaw/blit-kit?rev=ccf8ad0127b23d87d1d99f74ba5976c12ef61b94#ccf8ad0127b23d87d1d99f74ba5976c12ef61b94"
 dependencies = [
  "blit-gui",
  "blit-gui-widget",

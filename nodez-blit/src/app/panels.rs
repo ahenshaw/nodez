@@ -16,7 +16,7 @@ use blit_kit::{
 use nodez::ecolor::Color32;
 use nodez::{NodeData, NodeId, ScrollMode};
 
-use super::theme::{self, palette_entry, readable};
+use super::theme::{self, readable};
 use super::{Discard, EditorApp};
 use crate::paint::{Canvas, color};
 
@@ -337,7 +337,8 @@ impl<N: NodeData> EditorApp<N> {
                     continue;
                 }
                 for (id, template) in library.in_category(category) {
-                    if palette_entry(&mut column, &theme, &template.label) {
+                    let entry = Button::new(&theme, &template.label).left_aligned(true);
+                    if column.child().build(entry).clicked {
                         chosen = Some(id);
                     }
                 }
